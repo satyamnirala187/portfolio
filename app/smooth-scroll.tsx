@@ -18,7 +18,7 @@ export function SmoothScroll({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <ReactLenis root ref={lenisRef} options={{ autoRaf: false, lerp: 0.09 }}>
+    <ReactLenis root ref={lenisRef} options={{ autoRaf: false, lerp: 0.09, anchors: true }}>
       {children}
     </ReactLenis>
   );

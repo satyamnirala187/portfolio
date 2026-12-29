@@ -30,6 +30,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
+      suppressHydrationWarning // page.tsx sets data-opening before hydration
       className={`${fraunces.variable} ${instrumentSans.variable} ${plexMono.variable} antialiased`}
     >
       <body className="bg-cream font-sans text-brown">
