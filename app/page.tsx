@@ -13,8 +13,6 @@ const nav = [
   ["notes", "Notes"],
 ];
 
-const proof = ["Picapool", "DataPilot", "SoundLikeMe", "RouteWise", "Nirala Labs"];
-
 // Plays the opening once per session, never for reduced motion or deep links.
 // The timeout reveals the page anyway if the app's JavaScript is slow or fails.
 const startOpening = `try{if(!sessionStorage.opened&&!location.hash&&!matchMedia("(prefers-reduced-motion: reduce)").matches){sessionStorage.opened=1;let d=document.documentElement.dataset;d.opening=setTimeout(()=>delete d.opening,4000)}}catch{}`;
@@ -83,16 +81,6 @@ export default function Home() {
                   File a Request
                 </a>
               </div>
-              <ul data-reveal className="mt-6 flex flex-wrap gap-2 sm:mt-10">
-                {proof.map((name) => (
-                  <li
-                    key={name}
-                    className="rounded-sm border border-manila bg-sheet px-3 py-1 text-sm font-medium"
-                  >
-                    {name}
-                  </li>
-                ))}
-              </ul>
             </div>
 
             <div data-reveal className="relative order-1 pt-10 lg:order-none">
