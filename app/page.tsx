@@ -57,30 +57,30 @@ export default function Home() {
         <main className="mx-auto max-w-[90rem] px-4 sm:px-10">
           <section
             id="home"
-            className="grid gap-y-9 pt-7 pb-8 sm:pt-12 lg:grid-cols-[6.5rem_minmax(0,1fr)_minmax(0,1fr)] lg:gap-y-0 lg:py-0"
+            className="grid gap-y-6 pt-5 pb-8 sm:gap-y-9 sm:pt-10 lg:grid-cols-[6.5rem_minmax(0,1fr)_minmax(0,1fr)] lg:gap-y-0 lg:py-0"
           >
-            <div className="lg:col-start-2 lg:flex lg:flex-col lg:justify-end lg:border-l lg:border-maroon/35 lg:py-11 lg:pl-8">
+            <div className="lg:col-start-2 lg:border-l lg:border-maroon/35 lg:pt-16 lg:pb-11 lg:pl-8">
               <h1
                 data-reveal
                 className="font-display text-[clamp(2.125rem,10.8vw,4.5rem)] leading-[0.92] font-semibold tracking-[-0.03em] lg:text-[clamp(2.75rem,8vw-2rem,5.5rem)]"
               >
                 <span className="whitespace-nowrap">Product-minded</span> builder.
               </h1>
-              <p data-reveal className="mt-4 text-lg leading-snug text-balance text-muted-brown sm:text-xl lg:mt-8 lg:border-t lg:border-brown/20 lg:pt-6 lg:pr-8 lg:text-[1.375rem]">
+              <p data-reveal className="mt-3 text-lg leading-snug text-balance sm:mt-4 text-muted-brown sm:text-xl lg:mt-10 lg:border-t lg:border-brown/20 lg:pt-8 lg:pr-8 lg:text-[1.375rem]">
                 I design and build AI-powered tools for real workflows.
               </p>
-              <div data-reveal className="mt-6 flex gap-3 lg:mt-8">
+              <div data-reveal className="mt-5 flex gap-3 sm:mt-6 lg:mt-10">
                 <a href="#case-files" className="btn btn-primary flex-1 px-3 sm:flex-none sm:px-6">
                   Open Case Files
                 </a>
-                <a href="#request" className="btn flex-1 px-3 sm:flex-none sm:px-6">
-                  File a Request
+                <a href="#timeline" className="btn flex-1 px-3 sm:flex-none sm:px-6">
+                  View Timeline
                 </a>
               </div>
             </div>
 
             {/* No transform or z-index on this wrapper: Mr. Clock has to rise above the opening overlay from here. */}
-            <div className="relative lg:col-start-3 lg:mt-32 lg:mb-12">
+            <div className="relative lg:col-start-3 lg:mt-28 lg:mb-11">
               {/* Folders ignore the pointer so the see-through corner of one never blocks the tab behind it. */}
               <div className="pointer-events-none relative">
                 <div data-folder className="absolute inset-x-0 top-0 bottom-3">
@@ -88,30 +88,30 @@ export default function Home() {
                     <Folder tab={2} name="RouteWise" />
                   </div>
                 </div>
-                <div data-folder className="absolute inset-x-0 top-[1.625rem] bottom-1">
+                <div data-folder className="absolute inset-x-0 top-5 bottom-1 lg:top-[1.625rem]">
                   <div className="folder rotate-[1.5deg]">
                     <div className="paper sheet-shadow absolute top-[9%] right-[-1.5%] bottom-[8%] left-[30%] rotate-[-2.6deg] bg-sheet" />
                     <Folder tab={1} name="SoundLikeMe" />
                   </div>
                 </div>
-                <div data-folder className="relative pt-[3.25rem]">
+                <div data-folder className="relative pt-10 lg:pt-[3.25rem]">
                   <div className="folder rotate-[-0.8deg]">
                     <div className="paper sheet-shadow absolute top-[9.5%] right-[-1%] bottom-[5%] left-[40%] rotate-[1.8deg] bg-sheet" />
                     <Folder tab={0} name="DataPilot" />
-                    <div className="relative pt-[13%] pr-[6%] pb-[9%] pl-[15%]">
+                    <div className="relative pt-[11.5%] pr-[6%] pb-[8%] pl-[15%] lg:pb-[7%]">
                       <div data-paper className="pointer-events-auto">
-                        <div className="paper sheet-shadow relative rotate-[1.6deg] bg-sheet px-[8%] pt-7 pb-[6%] lg:pt-10">
+                        <div className="paper sheet-shadow relative rotate-[1.6deg] bg-sheet px-[8%] pt-6 pb-[5%] lg:pt-9">
                           <Paperclip />
                           <h2 className="font-display text-[clamp(1.625rem,7.4vw,2.75rem)] leading-[0.98] font-semibold tracking-[-0.02em] lg:text-[clamp(1.75rem,3.1vw,2.875rem)]">
                             Real products. <span className="block">Useful systems.</span>
                           </h2>
-                          <p className="mt-3 text-[0.9375rem] leading-snug text-muted-brown sm:text-base">
+                          <p className="mt-2 text-[0.9375rem] leading-snug text-muted-brown sm:mt-3 sm:text-base">
                             Open a folder to see how each one was built.
                           </p>
-                          <div className="mt-4 h-13 border-y border-brown/15 lg:h-14" />
+                          <div className="mt-3 h-11 border-y border-brown/15 sm:mt-4 sm:h-13" />
                           <p
                             data-stamp
-                            className="stamp ink absolute right-[5%] bottom-[9%] -rotate-[7deg] border-[5px] px-3 py-0.5 text-[clamp(1.375rem,6vw,2rem)] tracking-[0.08em] lg:text-[clamp(1.5rem,2.3vw,2.125rem)]"
+                            className="stamp ink absolute right-[5%] bottom-[8%] -rotate-[7deg] border-[5px] px-3 py-0.5 text-[clamp(1.375rem,6vw,2rem)] tracking-[0.08em] lg:text-[clamp(1.5rem,2.3vw,2.125rem)]"
                           >
                             Approved
                           </p>
@@ -123,9 +123,13 @@ export default function Home() {
 
               </div>
 
-              <div className="pointer-events-none mt-5 flex items-end gap-3 lg:absolute lg:bottom-[calc(100%-3.5rem)] lg:left-[4%] lg:mt-0">
+              <div className="pointer-events-none -mt-4 flex items-end gap-3 lg:absolute lg:bottom-[calc(100%-3.5rem)] lg:left-[4%] lg:mt-0">
                 <div data-clock className="relative w-20 shrink-0 lg:w-32">
-                  <span className="absolute inset-x-[20%] -bottom-0.5 h-1.5 rounded-[50%] bg-brown/25 blur-[2px]" />
+                  <span data-shadow className="absolute inset-0">
+                    <i className="absolute inset-x-[22%] -bottom-[2%] h-[6%] rounded-[50%] bg-brown/20 blur-[2px]" />
+                    <i className="absolute -bottom-[0.5%] left-[32%] h-[3%] w-[14%] rounded-[50%] bg-brown/55 blur-[1px]" />
+                    <i className="absolute -bottom-[1%] left-[59%] h-[3%] w-[15%] rounded-[50%] bg-brown/55 blur-[1px]" />
+                  </span>
                   <Image
                     data-clock-arm
                     src={clockArm}
@@ -183,7 +187,7 @@ function Paperclip() {
       strokeWidth="2.6"
       strokeLinecap="round"
       aria-hidden="true"
-      className="absolute -top-5 left-[10%] w-4 rotate-6 stroke-muted-brown drop-shadow-[1px_2px_1px_--alpha(var(--color-brown)/30%)] lg:-top-6 lg:w-5.5"
+      className="absolute -top-4 left-[30%] w-4 rotate-6 stroke-muted-brown drop-shadow-[1px_2px_1px_--alpha(var(--color-brown)/30%)] lg:-top-6 lg:w-5.5"
     >
       <path d="M7 20V45a5 5 0 0 0 10 0V13A8 8 0 0 0 1.5 13V48a10.5 10.5 0 0 0 21 0V20" />
     </svg>

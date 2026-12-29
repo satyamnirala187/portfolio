@@ -65,7 +65,10 @@ export function Opening() {
         .to(clock, { x: 0, duration: flight.duration, ease: "power2.out" }, LANDING - flight.duration)
         .to(clock, { y: 0, scale: 1, ...flight }, "<")
         .to(clock, { keyframes: { rotation: [0, 9, 0] }, ...flight }, "<")
-        .to("[data-desk]", { autoAlpha: 0, duration: 0.18, ease: "power1.out" }, "<")
+        // no contact shadow while his feet are off the desk
+        .to("[data-shadow]", { autoAlpha: 0, duration: 0.12, ease: "power1.out" }, "<")
+        .to("[data-shadow]", { autoAlpha: 1, duration: 0.18, ease: "power2.out" }, LANDING - 0.18)
+        .to("[data-desk]", { autoAlpha: 0, duration: 0.18, ease: "power1.out" }, LANDING - flight.duration)
         .to("#opening", { autoAlpha: 0, duration: 0.3, ease: "power1.inOut" }, "<0.1")
         .from("[data-reveal]", { y: (i) => [28, 14, 10][i], autoAlpha: 0, duration: 0.6, stagger: 0.07, ease: "power3.out" }, "<")
         // folders drop back to front, then the sheet, then the stamp, then Mr. Clock lands on the pile
@@ -119,6 +122,11 @@ export function Opening() {
             <circle cx="100" cy="100" r="92" pathLength="12" strokeWidth="11" strokeDasharray="0.05 0.95" className="stroke-maroon" />
           </svg>
         </div>
+        <p className="paper sheet-shadow absolute top-[30%] left-[7%] -rotate-2 bg-sheet px-2.5 py-2 font-mono text-[0.6875rem] leading-relaxed sm:px-4 sm:py-3 sm:text-sm">
+          <span className="block border-b border-maroon/50 pb-1 font-semibold sm:pb-1.5">Satyam Nirala</span>
+          <span className="block pt-1 sm:pt-1.5">Portfolio</span>
+          <span className="block">File No. 001</span>
+        </p>
         <p className="absolute bottom-[20%] left-[7%] w-min font-mono text-[0.8125rem] leading-snug font-medium sm:text-base">Opening the&nbsp;file</p>
         <div className="absolute inset-x-[7%] bottom-[8%] ink flex gap-[1.5%] border-b border-brown/30 pb-1.5">
           {Array.from({ length: TICKS }, (_, i) => (
