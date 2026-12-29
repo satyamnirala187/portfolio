@@ -21,7 +21,7 @@ export function SoundToggle({ line }: { line: string }) {
   }
 
   return (
-    <button type="button" onClick={toggle} className="btn min-w-20 px-2.5 text-[0.8125rem] sm:min-w-26 sm:px-5 sm:text-sm">
+    <button type="button" onClick={toggle} className="min-h-11 min-w-14 text-right text-[0.8125rem] max-[359px]:text-xs sm:min-w-16 font-medium underline decoration-manila decoration-2 underline-offset-4 hover:decoration-maroon sm:text-sm">
       {on ? "Mute" : "Sound On"}
     </button>
   );

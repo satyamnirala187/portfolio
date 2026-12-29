@@ -3,8 +3,10 @@
 import { useEffect, useRef } from "react";
 import { useLenis } from "lenis/react";
 import { gsap } from "@/lib/gsap";
+import { Folder } from "./folder";
 
-const LANDING = 2.4;
+const LANDING = 2.3;
+const TICKS = 12;
 
 export function Opening() {
   const opening = useRef<gsap.core.Timeline>(null);
@@ -15,24 +17,10 @@ export function Opening() {
     const mm = gsap.matchMedia();
 
     mm.add("(prefers-reduced-motion: no-preference)", () => {
-      gsap
-        .timeline({
-          repeat: -1,
-          repeatDelay: 3.5,
-          scrollTrigger: {
-            trigger: "#home",
-            start: "top bottom",
-            end: "bottom top",
-            toggleActions: "play pause resume pause",
-          },
-        })
-        .to("[data-clock-arm]", {
-          rotation: 16,
-          duration: 0.25,
-          ease: "sine.inOut",
-          repeat: 5,
-          yoyo: true,
-        });
+      // He waves when he lands (or when the page loads without the opening), once more later, then rests.
+      const wave = gsap
+        .timeline({ delay: 0.6, repeat: 1, repeatDelay: 6 })
+        .to("[data-clock-arm]", { rotation: 16, duration: 0.22, ease: "sine.inOut", repeat: 5, yoyo: true });
 
       const html = document.documentElement;
       if (!html.dataset.opening) return;
@@ -44,6 +32,7 @@ export function Opening() {
         lenis.start();
       };
       page.inert = true;
+      wave.pause();
       lenis.stop();
 
       // Mr. Clock is one element: he starts over the opening's centre box and flies back to his own place in the hero.
@@ -60,42 +49,44 @@ export function Opening() {
         .set(clock, { zIndex: 60 })
         .fromTo(
           clock,
-          { x, y: y + 60, scale: scale * 0.8, rotation: -8, autoAlpha: 0 },
-          { y, scale, rotation: 0, autoAlpha: 1, duration: 0.7, ease: "power3.out" },
+          { x, y: y + 48, scale: scale * 0.92, rotation: -6, autoAlpha: 0 },
+          { y, scale, rotation: 0, autoAlpha: 1, duration: 0.6, ease: "power3.out" },
           0,
         )
+        // each tick of the ring stamps one mark on the line
+        .to("[data-ring]", { rotation: 6 * TICKS, duration: 1.2, ease: `steps(${TICKS})` }, 0.3)
         .fromTo(
-          "[data-ring]",
-          { scale: 0.72, rotation: -14, autoAlpha: 0 },
-          { scale: 1, rotation: 0, autoAlpha: 1, duration: 1.4, stagger: 0.12, ease: "power3.out" },
-          0,
+          "[data-mark]",
+          { scale: 1.8, autoAlpha: 0 },
+          { scale: 1, autoAlpha: 1, duration: 0.1, stagger: 1.2 / TICKS, ease: "power3.in" },
+          0.3,
         )
-        .fromTo(
-          "[data-opening-text]",
-          { y: 16, autoAlpha: 0 },
-          { y: 0, autoAlpha: 1, duration: 0.5, stagger: 0.12, ease: "power2.out" },
-          0.25,
-        )
-        .fromTo("[data-progress]", { scaleX: 0 }, { scaleX: 1, duration: 1.3, ease: "power1.inOut" }, 0.3)
         // x settles earlier than y, which bends the flight into an arc
         .to(clock, { x: 0, duration: flight.duration, ease: "power2.out" }, LANDING - flight.duration)
         .to(clock, { y: 0, scale: 1, ...flight }, "<")
         .to(clock, { keyframes: { rotation: [0, 9, 0] }, ...flight }, "<")
-        .to("[data-ring], [data-opening-text]", { autoAlpha: 0, duration: 0.2, ease: "power1.out" }, "<")
-        .to("#opening", { autoAlpha: 0, duration: 0.4, ease: "power1.inOut" }, "<0.15")
-        .from("[data-reveal]", { y: 20, autoAlpha: 0, duration: 0.6, stagger: 0.04, ease: "power3.out" }, "<")
-        .from("[data-paper]", { y: 48, duration: 0.7, ease: "power3.out" }, "<0.1")
+        .to("[data-desk]", { autoAlpha: 0, duration: 0.18, ease: "power1.out" }, "<")
+        .to("#opening", { autoAlpha: 0, duration: 0.3, ease: "power1.inOut" }, "<0.1")
+        .from("[data-reveal]", { y: (i) => [28, 14, 10][i], autoAlpha: 0, duration: 0.6, stagger: 0.07, ease: "power3.out" }, "<")
+        // folders drop back to front, then the sheet, then the stamp, then Mr. Clock lands on the pile
+        .from(
+          "[data-folder]",
+          { y: (i) => [44, 72, 104][i], rotation: (i) => [-4, 5, -3][i], duration: 0.6, stagger: 0.05, ease: "power3.out" },
+          "<",
+        )
+        .from("[data-paper]", { y: -34, rotation: 4, duration: 0.5, ease: "power3.out" }, "<0.15")
+        .from("[data-stamp]", { scale: 1.7, autoAlpha: 0, duration: 0.18, ease: "power3.in" }, LANDING - 0.2)
         .call(
           () => {
             gsap.set(clock, { clearProps: "all" });
             delete html.dataset.opening;
             release();
+            wave.restart();
           },
           [],
           LANDING,
         )
-        .from("[data-stamp]", { scale: 1.7, autoAlpha: 0, duration: 0.22, ease: "power3.in" }, LANDING)
-        .from("[data-bubble]", { y: 8, autoAlpha: 0, duration: 0.35, ease: "power2.out" }, LANDING + 0.1);
+        .from("[data-bubble]", { y: 8, autoAlpha: 0, duration: 0.3, ease: "power2.out" }, LANDING);
 
       return release;
     });
@@ -104,28 +95,35 @@ export function Opening() {
   }, [lenis]);
 
   return (
-    <div id="opening" className="fixed inset-0 z-50 hidden place-items-center overflow-hidden bg-cream">
-      <span
-        data-ring
-        className="invisible absolute top-1/2 left-1/2 -translate-1/2 size-[min(116vw,88svh,40rem)] rounded-full border border-manila"
-      />
-      <span
-        data-ring
-        className="invisible absolute top-1/2 left-1/2 -translate-1/2 size-[min(88vw,68svh,30rem)] rounded-full border border-dashed border-maroon/40"
-      />
-      <div className="relative grid justify-items-center text-center">
-        <div data-clock-start className="aspect-[720/633] w-[min(56vw,36svh,18rem)]" />
-        <p data-opening-text className="label invisible mt-6 text-maroon">
-          Opening the file
-        </p>
-        <p
-          data-opening-text
-          className="invisible mt-3 font-display text-[clamp(2.5rem,7vw,4.5rem)] leading-none font-semibold"
-        >
-          Mr. Clock
-        </p>
-        <div data-opening-text className="invisible mt-6 h-0.5 w-32 bg-manila sm:w-48">
-          <div data-progress className="h-full origin-left bg-maroon" />
+    <div id="opening" className="paper fixed inset-0 z-50 hidden place-items-center overflow-hidden bg-cream">
+      <div data-desk className="relative h-[min(88vw,62svh,31rem)] w-[min(86vw,46rem)]">
+        <div className="absolute inset-0 opacity-55">
+          <div className="absolute inset-0 rotate-[-3deg]">
+            <Folder tab={2} />
+          </div>
+          <div className="absolute inset-x-0 top-[7%] bottom-0 rotate-[2deg]">
+            <Folder tab={1} />
+          </div>
+          <div className="absolute inset-x-0 top-[14%] bottom-0">
+            <Folder tab={0} />
+          </div>
+        </div>
+        <div data-clock-start className="absolute right-[9%] bottom-[17%] aspect-[720/633] w-[min(52%,34svh,20rem)]">
+          <svg
+            data-ring
+            viewBox="0 0 200 200"
+            fill="none"
+            className="absolute top-[40%] left-[54%] size-[112%] -translate-1/2 stroke-brown"
+          >
+            <circle cx="100" cy="100" r="94" pathLength="60" strokeWidth="5" strokeDasharray="0.12 0.88" opacity="0.45" />
+            <circle cx="100" cy="100" r="92" pathLength="12" strokeWidth="11" strokeDasharray="0.05 0.95" className="stroke-maroon" />
+          </svg>
+        </div>
+        <p className="absolute bottom-[20%] left-[7%] w-min font-mono text-[0.8125rem] leading-snug font-medium sm:text-base">Opening the&nbsp;file</p>
+        <div className="absolute inset-x-[7%] bottom-[8%] ink flex gap-[1.5%] border-b border-brown/30 pb-1.5">
+          {Array.from({ length: TICKS }, (_, i) => (
+            <i key={i} data-mark className="invisible h-2.5 flex-1 bg-maroon" />
+          ))}
         </div>
       </div>
       <button

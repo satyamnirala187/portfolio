@@ -33,7 +33,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning // page.tsx sets data-opening before hydration
       className={`${fraunces.variable} ${instrumentSans.variable} ${plexMono.variable} antialiased`}
     >
-      <body className="bg-cream font-sans text-brown">
+      <body className="paper bg-cream font-sans text-brown">
         <SmoothScroll>{children}</SmoothScroll>
       </body>
     </html>

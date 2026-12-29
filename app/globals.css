@@ -20,54 +20,115 @@
   --font-mono: var(--font-plex-mono), ui-monospace, monospace;
 }
 
-/* File labels, dates, stamps, kickers */
-@utility label {
-  font-family: var(--font-plex-mono), ui-monospace, monospace;
-  font-size: 0.75rem;
-  font-weight: 500;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-
+/* Printed file label: square corners and an inset rule, sitting on the paper with a soft shadow. */
 @utility btn {
   display: inline-flex;
-  min-height: 2.75rem;
+  min-height: 3rem;
   align-items: center;
   justify-content: center;
-  border: 1px solid var(--color-brown);
-  border-radius: 999px;
-  padding-inline: 1.25rem;
+  border-radius: 2px;
+  background-color: var(--color-sheet);
+  padding-inline: 1.375rem;
   font-weight: 600;
   white-space: nowrap;
-  transition: background-color 0.2s, border-color 0.2s, color 0.2s;
+  box-shadow:
+    inset 0 0 0 1px --alpha(var(--color-brown) / 55%),
+    inset 0 0 0 4px var(--color-sheet),
+    inset 0 0 0 5px --alpha(var(--color-brown) / 22%),
+    0 2px 3px --alpha(var(--color-brown) / 14%);
+  transition: transform 0.16s cubic-bezier(0.23, 1, 0.32, 1), background-color 0.2s, color 0.2s;
+
+  &:active {
+    transform: scale(0.97);
+  }
 
   @media (hover: hover) {
     &:hover {
-      background-color: var(--color-brown);
-      color: var(--color-cream);
+      color: var(--color-maroon);
     }
   }
 }
 
 @utility btn-primary {
-  border-color: var(--color-maroon);
   background-color: var(--color-maroon);
   color: var(--color-cream);
+  box-shadow:
+    inset 0 0 0 4px var(--color-maroon),
+    inset 0 0 0 5px --alpha(var(--color-cream) / 45%),
+    0 2px 3px --alpha(var(--color-brown) / 30%);
 
   @media (hover: hover) {
     &:hover {
-      border-color: var(--color-brown);
+      color: var(--color-manila);
     }
   }
 }
 
+/* Rubber stamp frame, shared by the APPROVED stamp and the File a Request button. */
+@utility stamp {
+  border: 3px double var(--color-maroon);
+  border-radius: 3px;
+  color: var(--color-maroon);
+  font-family: var(--font-plex-mono), ui-monospace, monospace;
+  font-weight: 700;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* Uneven ink: worn specks are cut out of whatever carries it. */
+@utility ink {
+  mask: url("../assets/ink.webp") 0 0 / 16rem;
+}
+
+/* Near-white pulp and fibre tiles, multiplied so the locked colours show through. */
+@utility paper {
+  background-image: url("../assets/paper.webp");
+  background-size: 16rem;
+  background-blend-mode: multiply;
+}
+
+@utility card {
+  background-image: url("../assets/manila.webp");
+  background-size: 16rem;
+  background-blend-mode: multiply;
+}
+
+/* Pointing at a tab pulls its folder up out of the pile. */
+@utility folder {
+  position: relative;
+  height: 100%;
+  transition: translate 0.25s cubic-bezier(0.23, 1, 0.32, 1);
+
+  @media (hover: hover) {
+    &:has(> a:hover) {
+      translate: 0 -0.625rem;
+    }
+  }
+}
+
+@utility folder-shadow {
+  filter: drop-shadow(0 0 0.75px --alpha(var(--color-brown) / 70%)) drop-shadow(0 1px 1px --alpha(var(--color-brown) / 22%))
+    drop-shadow(0 9px 12px --alpha(var(--color-brown) / 16%));
+}
+
+@utility sheet-shadow {
+  box-shadow:
+    0 0 0 0.5px --alpha(var(--color-brown) / 22%),
+    0 1px 2px --alpha(var(--color-brown) / 18%),
+    0 7px 14px --alpha(var(--color-brown) / 13%);
+}
+
+::selection {
+  background-color: var(--color-manila);
+}
+
 html {
   color-scheme: only light;
-  scroll-padding-top: 6.75rem; /* sticky header height */
+  scroll-padding-top: 5.5rem; /* sticky header height */
   scrollbar-gutter: stable;
 
   @media (width >= 64rem) {
-    scroll-padding-top: 4.5rem;
+    scroll-padding-top: 3.25rem;
   }
 }
 
