@@ -7,17 +7,17 @@ import { Note } from "./note";
 import { Opening } from "./opening";
 import { SoundToggle } from "./sound-toggle";
 
-// id, heading, Mr. Clock's line, and where he stands on the heading's rule on desktop: left, right, left, right, middle, so he crosses the page as it scrolls
+// id, heading, Mr. Clock's line, and how far across the heading's rule his place is on a phone and on desktop.
+// Neighbours stay close together: he floats through all of them on one wide arc.
 const sections = [
-  ["case-files", "Case Files", "These are the case files. Open one folder.", "lg:mr-[24%] xl:mr-[46%]"],
-  ["timeline", "Timeline", "Timeline, in order. Nirala Labs began in November 2026.", ""],
-  ["service-forms", "Service Forms", "Nirala Labs services. Pick a form.", "lg:mr-[26%] xl:mr-[46%]"],
-  ["notes", "Notes", "Investigation notes. Research in progress.", ""],
-  ["request", "File a Request", "File a request. I’ll point you there.", "lg:mr-[22%] xl:mr-[30%]"],
-];
+  ["case-files", "Case Files", "These are the case files. Open one folder.", 0.9, 0.76],
+  ["timeline", "Timeline", "Timeline, in order. Nirala Labs began in November 2026.", 0.98, 0.9],
+  ["service-forms", "Service Forms", "Nirala Labs services. Pick a form.", 1, 0.97],
+  ["notes", "Notes", "Investigation notes. Research in progress.", 0.98, 0.9],
+  ["request", "File a Request", "File a request. I’ll point you there.", 0.9, 0.72],
+] as const;
 
-const greeting = "Hi, I’m Mr. Clock. Start with the case files.";
-const lines = [greeting, ...sections.map(([, , line]) => line)];
+const lines = ["Start with the case files.", ...sections.map(([, , line]) => line)];
 
 // The empty box Mr. Clock stands in. One per section, so he never lands on content.
 const perch = "aspect-[720/633] w-20 shrink-0 lg:w-32";
@@ -160,7 +160,7 @@ export default function Home() {
                       </span>
                     </button>
                     <Note data-bubble className="absolute bottom-2 left-[calc(100%+0.75rem)] lg:bottom-18">
-                      <span data-line>{greeting}</span>
+                      <span data-line>{lines[0]}</span>
                     </Note>
                   </div>
                 </div>
@@ -179,13 +179,15 @@ export default function Home() {
           </section>
 
           {/* shortcut: heading and rule only, each section gets its real content in a later prompt */}
-          {sections.map(([id, title, , place], i) => (
-            <section key={id} id={id} className="min-h-[75svh] pt-12 lg:pt-16">
-              <div className="border-b border-brown/25 lg:flex lg:items-end lg:justify-between">
-                <h2 className="font-display text-4xl font-semibold tracking-[-0.02em] lg:pb-4 lg:text-5xl">{title}</h2>
-                <div className={`flex h-28 items-end lg:h-auto ${i % 2 ? "" : "max-lg:justify-end"} ${place}`}>
-                  <div data-perch={id} className={perch} />
-                </div>
+          {sections.map(([id, title, , phone, desk]) => (
+            <section key={id} id={id} className="min-h-[75svh] pt-12 lg:pt-28">
+              <div className="relative border-b border-brown/25 pb-28 lg:pb-4">
+                <h2 className="font-display text-4xl font-semibold tracking-[-0.02em] lg:text-5xl">{title}</h2>
+                <div
+                  data-perch={id}
+                  style={{ "--phone": phone, "--desk": desk } as React.CSSProperties}
+                  className={`${perch} absolute bottom-0 left-[calc((100%-5rem)*var(--phone))] lg:left-[calc((100%-8rem)*var(--desk))]`}
+                />
               </div>
             </section>
           ))}

@@ -11,11 +11,11 @@ import { Note } from "./note";
 const GREETING = "Hi, I’m Mr. Clock. I keep Satyam’s work on time.";
 
 // Seconds. The paper bits have become him, his note is typed, the label is stamped, he leaves the desk, he lands in the hero.
-const ALIVE = 1.95;
-const NOTE = 2.15;
-const LABEL = 3.33;
-const LEAVE = 3.72;
-const LANDING = 4.45;
+const ALIVE = 2.1;
+const NOTE = 2.3;
+const LABEL = 3.42;
+const LEAVE = 3.86;
+const LANDING = 4.56;
 
 export function Opening() {
   const opening = useRef<gsap.core.Timeline>(null);
@@ -48,32 +48,32 @@ export function Opening() {
       const flight = { duration: LANDING - LEAVE, ease: "power2.inOut" };
 
       const bits = { time: 0 };
-      const draw = paperBits(document.querySelector("#opening canvas")!, from, ALIVE - 0.15); // a short beat as a paper figure before he wakes
+      const draw = paperBits(document.querySelector("#opening canvas")!, from, ALIVE - 0.12);
 
       opening.current = gsap
         .timeline()
         .set(clock, { zIndex: 60, x, y, scale: from.width / to.width, opacity: 0 })
         .set("[data-bubble], [data-shadow]", { opacity: 0 })
         .fromTo("[data-ring]", { opacity: 0 }, { opacity: 0.4, duration: 0.8, ease: "sine.out" }, 0)
-        .to("[data-ring]", { rotation: 6 * 16, duration: 4, ease: "steps(16)" }, 0)
+        .to("[data-ring]", { rotation: 70, duration: 4, ease: "none" }, 0)
         .to(bits, { time: ALIVE, duration: ALIVE, ease: "none", onUpdate: () => draw(bits.time) }, 0)
 
-        // the bits become him: a small hop, his shadow lands with his feet, and he waves
-        .to(clock, { opacity: 1, duration: 0.1, ease: "power1.out" }, ALIVE - 0.04)
-        .to("#opening canvas", { opacity: 0, duration: 0.06, ease: "none" }, ALIVE + 0.03)
-        .to("[data-clock-body]", { keyframes: { y: [0, -7, 0], scaleY: [0.96, 1.03, 1] }, duration: 0.3, ease: "sine.inOut" }, ALIVE + 0.08)
-        .to("[data-shadow]", { opacity: 1, duration: 0.14, ease: "power1.in" }, ALIVE + 0.24)
-        .to("[data-clock-body]", { scaleX: 1.05, scaleY: 0.91, duration: 0.09, ease: "power2.out" }, ALIVE + 0.38)
+        // the bits melt into him before he moves, so the two never part: a small hop, his shadow lands with his feet, and he waves
+        .to(clock, { opacity: 1, duration: 0.3, ease: "sine.inOut" }, ALIVE - 0.25)
+        .to("#opening canvas", { opacity: 0, duration: 0.14, ease: "sine.inOut" }, ALIVE)
+        .to("[data-clock-body]", { keyframes: { y: [0, -7, 0], scaleY: [1, 1.03, 1] }, duration: 0.36, ease: "sine.inOut" }, ALIVE + 0.14)
+        .to("[data-shadow]", { opacity: 1, duration: 0.14, ease: "power1.in" }, ALIVE + 0.36)
+        .to("[data-clock-body]", { scaleX: 1.05, scaleY: 0.91, duration: 0.09, ease: "power2.out" }, ALIVE + 0.5)
         .to("[data-clock-body]", { scaleX: 1, scaleY: 1, duration: 0.26, ease: "power2.out" })
-        .to("[data-clock-arm]", { keyframes: { rotation: [0, 18, -4, 18, -4, 0] }, duration: 1.1, ease: "sine.inOut" }, ALIVE + 0.1)
+        .to("[data-clock-arm]", { keyframes: { rotation: [0, 18, -4, 18, -4, 0] }, duration: 1.3, ease: "sine.inOut" }, ALIVE + 0.18)
 
         .call(setLine, [GREETING], NOTE) // silent unless Sound On was already pressed
         .fromTo("[data-hello]", { y: 10, scale: 0.96, autoAlpha: 0 }, { y: 0, scale: 1, autoAlpha: 1, duration: 0.25, ease: "power3.out" }, NOTE)
-        .fromTo("[data-letter]", { opacity: 0 }, { opacity: 1, duration: 0.01, stagger: { amount: 0.47 } }, NOTE + 0.1)
+        .fromTo("[data-letter]", { opacity: 0 }, { opacity: 1, duration: 0.01, stagger: { amount: 0.4 } }, NOTE + 0.1)
         .fromTo("[data-label]", { scale: 1.5, autoAlpha: 0 }, { scale: 1, autoAlpha: 1, duration: 0.16, ease: "power3.in" }, LABEL)
 
-        // x settles earlier than y, which bends the flight into an arc
-        .to(clock, { x: 0, duration: flight.duration, ease: "power2.out" }, LEAVE)
+        // x arrives before y, which bends the flight into an arc
+        .to(clock, { x: 0, duration: flight.duration * 0.8, ease: flight.ease }, LEAVE)
         .to(clock, { y: 0, scale: 1, ...flight }, LEAVE)
         .to(clock, { keyframes: { rotation: [0, 9, 0] }, ...flight }, LEAVE)
         .to("[data-shadow]", { opacity: 0, duration: 0.12, ease: "power1.out" }, LEAVE)

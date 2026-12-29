@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { useLenis } from "lenis/react";
 import { gsap, ScrollTrigger } from "@/lib/gsap";
 import { setLine } from "@/lib/voice";
 
@@ -8,7 +9,7 @@ import { setLine } from "@/lib/voice";
 const poses: Record<string, { arm: number[]; lean: number[] }> = {
   home: { arm: [16, 0, 16, 0, 16, 0], lean: [0] }, // wave
   "case-files": { arm: [-58, -48, -54], lean: [-3] }, // point
-  timeline: { arm: [-18], lean: [9, 3, 9, 3, 6] }, // walk
+  timeline: { arm: [-18], lean: [6, 3, 6] }, // walk
   "service-forms": { arm: [26, 26, -96], lean: [4, 4, -4, 0] }, // stamp
   notes: { arm: [10], lean: [-9] }, // curious
   request: { arm: [-58, -48, -54], lean: [-3] }, // point
@@ -24,11 +25,14 @@ const find = (part: string) => document.querySelector<HTMLElement>(part)!;
 
 type Point = { x: number; y: number };
 
-// Mr. Clock's place is a function of scroll: each section has a stop, where he stands on its empty [data-perch], and between
-// two stops the scroll position alone decides where on the curve he is. Dragging lays a held position over that,
-// which hands him back to the curve as the next section scrolls in.
+// Mr. Clock floats down the page on one curve, and the scroll position alone decides where on it he is. The curve passes through
+// every section's empty [data-perch] at the scroll position its nav link leads to. A nav click takes him straight to the
+// target instead, and dragging holds him in place until the next section scrolls in.
 export function Guide({ lines }: { lines: string[] }) {
+  const lenis = useLenis();
+
   useEffect(() => {
+    if (!lenis) return;
     const mm = gsap.matchMedia();
 
     mm.add({ still: "(prefers-reduced-motion: reduce)", moving: "(prefers-reduced-motion: no-preference)" }, ({ conditions }) => {
@@ -46,7 +50,8 @@ export function Guide({ lines }: { lines: string[] }) {
       ].map(find);
 
       let trigger: ScrollTrigger | undefined;
-      let stops: (Point & { at: number })[] = [];
+      // y is where he is on the screen at that stop, turn is the direction the curve has there
+      let stops: (Point & { at: number; link: number; turn: Point })[] = [];
       let screen = { width: 0, height: 0, top: 0 };
       let at: Point = { x: 0, y: 0 }; // where he is on the screen now
       let near = 0; // the closest section
@@ -54,9 +59,10 @@ export function Guide({ lines }: { lines: string[] }) {
       let loose: boolean | undefined;
       let held: (Point & { section: number; joined: number; target: number }) | undefined;
       let grab: { id: number; x: number; y: number; before: typeof held; moved: boolean } | undefined;
+      let jump: (Point & { from: number; to: number }) | undefined;
       let lastTap = -1000;
       let flying = false;
-      let height = 0; // the highest he has been since he last stood still, 0 to 1
+      let impact = 0; // how hard he lands, 0 to 1: only after being carried or sent somewhere
 
       // --- where the scroll puts him
 
@@ -69,10 +75,19 @@ export function Guide({ lines }: { lines: string[] }) {
           const box = perch.getBoundingClientRect();
           const y = box.y + window.scrollY;
           const top = perch.closest("section")!.getBoundingClientRect().top + window.scrollY;
+          const link = clamp(0, max, top - padding);
           // a section's stop is where its nav link scrolls to; the hero's is wherever he is first fully on screen
-          const stop = i ? Math.min(max, top - padding) : Math.max(0, y + box.height + 24 - screen.height);
-          stops.push({ x: box.x, y, at: Math.max(stop, (stops[i - 1]?.at ?? -1) + 1) });
+          const at = i ? Math.max(link, stops[i - 1].at + 1) : Math.max(0, y + box.height + 24 - screen.height);
+          stops.push({ x: box.x, y: y - at, at, link, turn: { x: 0, y: 0 } });
         });
+        // Each stop shares one direction with the stretches on both sides, so the curve has no corner. Their harmonic mean,
+        // or none where they oppose, keeps it from swinging past a stop and back.
+        const slope = (i: number, k: "x" | "y") => (stops[i + 1][k] - stops[i][k]) / (stops[i + 1].at - stops[i].at);
+        const turn = (i: number, k: "x" | "y") => {
+          const [a, b] = [slope(Math.max(0, i - 1), k), slope(Math.min(stops.length - 2, i), k)];
+          return a * b > 0 ? (2 * a * b) / (a + b) : 0;
+        };
+        stops.forEach((stop, i) => (stop.turn = { x: turn(i, "x"), y: turn(i, "y") }));
         if (held) Object.assign(held, inside(held));
       };
 
@@ -82,12 +97,9 @@ export function Guide({ lines }: { lines: string[] }) {
         const span = b.at - a.at;
         let p = clamp(0, 1, (scroll - a.at) / span);
         if (still) p = Math.round(p);
-        const eased = smooth(p);
-        // He leaves and meets each rule at the page's own speed, so his feet stay on it, and swoops down the screen in between.
-        // tanh keeps that swoop on screen however long a section gets.
-        const y =
-          mix(a.y - a.at, b.y - b.at, eased) + 90 * Math.tanh((span * (eased - p)) / 90) + screen.height * 0.16 * Math.sin(Math.PI * p) ** 2;
-        return { x: mix(a.x, b.x, (p + eased) / 2), y: y + a.at + span * p, near: p < 0.5 ? i : i + 1, midway: p > 0.2 && p < 0.8 };
+        const along = (k: "x" | "y") =>
+          mix(a[k], b[k], smooth(p)) + span * p * (1 - p) * ((1 - p) * a.turn[k] - p * b.turn[k]); // a cubic Hermite curve
+        return { x: along("x"), y: along("y") + a.at + span * p, near: p < 0.5 ? i : i + 1 };
       };
 
       const inside = ({ x, y }: Point) => ({
@@ -99,8 +111,28 @@ export function Guide({ lines }: { lines: string[] }) {
         const scroll = trigger!.progress * trigger!.end;
         const velocity = trigger!.getVelocity();
         const on = curve(scroll);
-        let [x, y, free] = [on.x, on.y - scroll, on.midway];
+        // He belongs to the screen, except where he is fixed to the page: before the first stop, and with reduced motion.
+        // Phones scroll ahead of scripts, so whichever he is attached to is the one he cannot shake against.
+        let [x, y, free] = [on.x, on.y - scroll, !still && scroll > stops[0].at];
         near = on.near;
+
+        if (jump) {
+          const end = stops[jump.to].link;
+          const done = clamp(0, 1, (scroll - jump.from) / (end - jump.from));
+          if (Math.abs(end - scroll) < 1) {
+            jump = undefined;
+            rest.restart(true);
+          } else if (lenis.isScrolling === "smooth" && lenis.userData.jump) {
+            const goal = curve(end);
+            x = mix(jump.x, goal.x, done);
+            y = mix(jump.y, goal.y - end, done);
+            free = true;
+          } else {
+            jump = undefined; // the visitor took over the scroll on the way
+            hold(at);
+            rejoin(0.9);
+          }
+        }
 
         if (held) {
           const way = Math.sign(near - held.section);
@@ -114,7 +146,7 @@ export function Guide({ lines }: { lines: string[] }) {
           else if (target !== held.target && !back?.isActive()) {
             held.target = target;
             // the hand-back is tied to scroll too; the short tween only stops a very fast scroll from teleporting him
-            gsap.to(held, { joined: target, duration: 0.3, ease: "power2.out", overwrite: true, onUpdate: place });
+            gsap.to(held, { joined: target, duration: 0.6, ease: "power2.out", overwrite: true, onUpdate: place });
           }
           if (held.joined > 0.999) held = undefined;
           else {
@@ -124,13 +156,11 @@ export function Guide({ lines }: { lines: string[] }) {
           }
         }
 
-        // Near a heading he belongs to the page, otherwise to the screen. Phones scroll ahead of scripts,
-        // so whichever he is attached to is the one he cannot shake against.
         if (free !== loose) {
           loose = free;
           Object.assign(clock.style, free ? { position: "fixed", left: "0", top: "0" } : { position: "", left: "", top: "" });
         }
-        gsap.set(clock, free ? { x, y } : { x: x - stops[0].x, y: y + scroll - stops[0].y });
+        gsap.set(clock, free ? { x, y } : { x: x - stops[0].x, y: y + scroll - stops[0].y - stops[0].at });
 
         const across = scroll === lastScroll ? 0 : ((x - at.x) / (scroll - lastScroll)) * velocity;
         const riding = !held || held.joined > 0;
@@ -145,14 +175,14 @@ export function Guide({ lines }: { lines: string[] }) {
         const speed = riding ? Math.abs(velocity) : 0;
         if (speed > 60) {
           if (!flying) takeOff();
-          float(speed / 1400, across / 80);
+          float(Math.min(0.5, speed / 3000), across / 140 + velocity / 900, -velocity / 100);
           rest.restart(true);
         }
         if (shown) {
           const spot = beside();
           if (speed > 900 || near !== said || spot.side !== side) hide();
           else {
-            noteX(spot.x - clamp(-22, 22, across / 40));
+            noteX(spot.x - clamp(-12, 12, across / 60));
             noteY(spot.y);
           }
         }
@@ -160,18 +190,20 @@ export function Guide({ lines }: { lines: string[] }) {
 
       // --- how he carries himself
 
-      const air = { up: 0, tilt: 0 };
+      // Lifted, tilted, pushed along by the water, and bobbing on it. The bob never stops, so it also draws the other three.
+      const air = { up: 0, tilt: 0, drift: 0, bob: 0 };
       const carry = () => {
-        gsap.set(handle, { y: -18 * air.up, scale: 1 + 0.07 * air.up, rotation: air.tilt });
-        gsap.set(shadow, { opacity: 1 - 0.65 * air.up, scale: 1 + 0.35 * air.up });
+        gsap.set(handle, { y: -18 * air.up + air.drift - 4 * air.bob, scale: 1 + 0.07 * air.up, rotation: air.tilt + 1.6 * air.bob - 0.8 });
+        gsap.set(shadow, { opacity: 1 - 0.65 * air.up - 0.15 * air.bob, scale: 1 + 0.35 * air.up + 0.04 * air.bob });
       };
-      const rise = gsap.quickTo(air, "up", { duration: 0.25, ease: "power3.out" });
-      const tilt = gsap.quickTo(air, "tilt", { duration: 0.35, ease: "power3.out", onUpdate: carry });
-      const float = (up: number, lean: number) => {
+      const rise = gsap.quickTo(air, "up", { duration: 0.35, ease: "power2.out" });
+      const tilt = gsap.quickTo(air, "tilt", { duration: 0.7, ease: "power2.out" });
+      const push = gsap.quickTo(air, "drift", { duration: 0.7, ease: "power2.out" });
+      const float = (up: number, lean: number, drift = 0) => {
         if (still) return;
-        height = Math.max(height, Math.min(1, up));
-        rise(Math.min(1, up));
-        tilt(clamp(-14, 14, lean));
+        rise(up);
+        tilt(clamp(-10, 10, lean));
+        push(clamp(-20, 20, drift));
       };
 
       let act: gsap.core.Timeline | undefined;
@@ -183,15 +215,15 @@ export function Guide({ lines }: { lines: string[] }) {
       const takeOff = () => {
         flying = true;
         perform()
-          .to(arm, { rotation: -24, duration: 0.25, ease: "sine.inOut" })
-          .to(body, { rotation: 0, scaleX: 1, scaleY: 1, duration: 0.15 }, 0);
+          .to(arm, { rotation: -24, duration: 0.5, ease: "sine.inOut" })
+          .to(body, { rotation: 0, scaleX: 1, scaleY: 1, duration: 0.4, ease: "sine.inOut" }, 0);
       };
 
       const settle = () => {
         const pose = poses[perches[near].dataset.perch!];
-        const squash = height;
+        const squash = impact;
         flying = false;
-        height = 0;
+        impact = 0;
         if (still) {
           gsap.set(arm, { rotation: pose.arm.at(-1) });
           gsap.set(body, { rotation: pose.lean.at(-1) });
@@ -200,14 +232,17 @@ export function Guide({ lines }: { lines: string[] }) {
           const land = perform()
             .to(body, { scaleX: 1 + 0.05 * squash, scaleY: 1 - 0.09 * squash, duration: 0.09, ease: "power2.out" }, 0.08)
             .to(body, { scaleX: 1, scaleY: 1, duration: 0.24, ease: "power2.out" });
-          pose.arm.forEach((rotation, i) => land.to(arm, { rotation, duration: 0.2, ease: "sine.inOut" }, 0.1 + i * 0.2));
-          pose.lean.forEach((rotation, i) => land.to(body, { rotation, duration: 0.2, ease: "sine.inOut" }, 0.1 + i * 0.2));
-          // idle: he breathes from the feet up, so they never leave the paper
-          land.to(body, { scaleY: 0.98, duration: 1.3, ease: "sine.inOut", repeat: -1, yoyo: true }, 1.4);
+          pose.arm.forEach((rotation, i) => land.to(arm, { rotation, duration: 0.32, ease: "sine.inOut" }, 0.1 + i * 0.32));
+          pose.lean.forEach((rotation, i) => land.to(body, { rotation, duration: 0.32, ease: "sine.inOut" }, 0.1 + i * 0.32));
         }
         say();
       };
-      const rest = gsap.delayedCall(0.1, () => (grab ? float(1, 0) : settle())).pause();
+      const rest = gsap
+        .delayedCall(0.1, () => {
+          if (grab) float(1, 0);
+          else if (!jump) settle(); // a late frame on the way must not introduce a section he is only passing
+        })
+        .pause();
 
       // --- his note
 
@@ -224,11 +259,11 @@ export function Guide({ lines }: { lines: string[] }) {
         const right = at.x + cw + GAP + w <= screen.width - EDGE;
         const left = at.x - GAP - w >= EDGE;
         const floor = Math.max(screen.height - EDGE, at.y + ch); // he can start below the fold on a short phone
-        const above = at.y - GAP - h >= screen.top + EDGE;
+        const above = at.y - 2 * GAP - h >= screen.top + EDGE; // twice the gap, because he floats upwards
         const [x, y] =
           right || left
             ? [right ? cw + GAP : -GAP - w, clamp(screen.top + EDGE, floor - h, at.y + offsetTop) - at.y]
-            : [clamp(EDGE, screen.width - w - EDGE, at.x + (cw - w) / 2) - at.x, above ? -GAP - h : ch + GAP];
+            : [clamp(EDGE, screen.width - w - EDGE, at.x + (cw - w) / 2) - at.x, above ? -2 * GAP - h : ch + GAP];
         return { x: x - offsetLeft, y: y - offsetTop, side: right ? "right" : left ? "left" : above ? "above" : "below" };
       };
 
@@ -267,9 +302,11 @@ export function Guide({ lines }: { lines: string[] }) {
         if (grab || !e.isPrimary || e.button) return;
         handle.setPointerCapture(e.pointerId);
         grab = { id: e.pointerId, x: e.clientX - at.x, y: e.clientY - at.y, before: back?.isActive() ? undefined : held, moved: false };
+        jump = undefined;
         hold(at);
         hide();
         if (still) return;
+        impact = 1;
         float(1, 0);
         perform()
           .to(body, { rotation: 0, scaleX: 1, scaleY: 1, duration: 0.15 })
@@ -312,18 +349,34 @@ export function Guide({ lines }: { lines: string[] }) {
         }
         hide();
         takeOff();
+        impact = 0.7;
         const on = curve(lastScroll);
-        const [across, distance] = [on.x - held.x, Math.hypot(on.x - held.x, on.y - lastScroll - held.y)];
-        back = gsap.to(held, {
+        rejoin(clamp(0.45, 0.8, Math.hypot(on.x - held.x, on.y - lastScroll - held.y) / 800));
+      };
+
+      // From wherever he is held, back onto the curve.
+      const rejoin = (duration: number) => {
+        const across = curve(lastScroll).x - held!.x;
+        back = gsap.to(held!, {
           joined: 1,
-          duration: clamp(0.35, 0.7, distance / 900),
+          duration,
           ease: "power2.inOut",
           onUpdate: () => {
-            if (held) float(Math.sin(Math.PI * held.joined), (across / 40) * Math.sin(Math.PI * held.joined));
+            if (held) float(Math.sin(Math.PI * held.joined), (across / 60) * Math.sin(Math.PI * held.joined));
             place();
           },
           onComplete: settle,
         });
+      };
+
+      const leap = (e: MouseEvent) => {
+        const hash = (e.target as Element).closest("a")?.hash;
+        const to = perches.findIndex((perch) => `#${perch.closest("section")!.id}` === hash);
+        if (still || to < 0 || Math.abs(stops[to].link - lastScroll) < 2) return;
+        back?.kill();
+        if (held) gsap.killTweensOf(held);
+        held = undefined;
+        jump = { ...at, from: lastScroll, to };
       };
 
       const press = (e: KeyboardEvent) => {
@@ -345,7 +398,7 @@ export function Guide({ lines }: { lines: string[] }) {
       };
       const begin = (e?: Event) => {
         gsap.set(note, { opacity: 0 });
-        if (e) height = 1; // he has just flown in from the opening
+        if (e) impact = 1; // he has just flown in from the opening
         measure();
         // on a page that starts scrolled, onUpdate already runs inside create()
         trigger = ScrollTrigger.create({
@@ -358,7 +411,9 @@ export function Guide({ lines }: { lines: string[] }) {
         });
         place();
         settle();
+        if (!still) gsap.to(air, { bob: 1, duration: 1.7, ease: "sine.inOut", repeat: -1, yoyo: true, onUpdate: carry });
         ScrollTrigger.addEventListener("refresh", remeasure);
+        document.addEventListener("click", leap);
         handle.addEventListener("pointerdown", pickUp);
         handle.addEventListener("pointermove", drag);
         window.addEventListener("pointerup", drop);
@@ -373,6 +428,8 @@ export function Guide({ lines }: { lines: string[] }) {
       return () => {
         window.removeEventListener("opening-done", begin);
         ScrollTrigger.removeEventListener("refresh", remeasure);
+        document.removeEventListener("click", leap);
+        gsap.killTweensOf(air);
         handle.removeEventListener("pointerdown", pickUp);
         handle.removeEventListener("pointermove", drag);
         window.removeEventListener("pointerup", drop);
@@ -387,7 +444,7 @@ export function Guide({ lines }: { lines: string[] }) {
     });
 
     return () => mm.revert();
-  }, [lines]);
+  }, [lines, lenis]);
 
   return null;
 }
