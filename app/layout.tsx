@@ -1,0 +1,40 @@
+import type { Metadata } from "next";
+import { Fraunces, IBM_Plex_Mono, Instrument_Sans } from "next/font/google";
+import { SmoothScroll } from "./smooth-scroll";
+import "./globals.css";
+
+const fraunces = Fraunces({
+  subsets: ["latin"],
+  axes: ["opsz"],
+  variable: "--font-fraunces",
+});
+
+const instrumentSans = Instrument_Sans({
+  subsets: ["latin"],
+  variable: "--font-instrument-sans",
+});
+
+const plexMono = IBM_Plex_Mono({
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  variable: "--font-plex-mono",
+});
+
+export const metadata: Metadata = {
+  title: "Satyam Nirala — Product-minded builder",
+  description:
+    "I design and build AI-powered websites, agents, and business tools for real workflows.",
+};
+
+export default function RootLayout({ children }: LayoutProps<"/">) {
+  return (
+    <html
+      lang="en"
+      className={`${fraunces.variable} ${instrumentSans.variable} ${plexMono.variable} antialiased`}
+    >
+      <body className="bg-cream font-sans text-brown">
+        <SmoothScroll>{children}</SmoothScroll>
+      </body>
+    </html>
+  );
+}

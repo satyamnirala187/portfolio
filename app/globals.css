@@ -1,0 +1,34 @@
+@import "tailwindcss";
+@import "lenis/dist/lenis.css";
+
+@theme {
+  /* Locked palette: Tailwind's default colours are removed so nothing else can creep in. */
+  --color-*: initial;
+  --color-cream: #FFF6E8;
+  --color-sheet: #FFFBF2;
+  --color-brown: #2B160F;
+  --color-muted-brown: #6B4A3A;
+  --color-maroon: #8E1F2F;
+  --color-manila: #E8C99B;
+  --color-orange: #E07A2F; /* tiny accent only, never body text */
+  --color-sage: #7A8B6F; /* tiny accent only, never body text */
+}
+
+@theme inline {
+  --font-display: var(--font-fraunces), Georgia, serif;
+  --font-sans: var(--font-instrument-sans), system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+}
+
+/* File labels, dates, stamps, kickers */
+@utility label {
+  font-family: var(--font-plex-mono), ui-monospace, monospace;
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+html {
+  color-scheme: only light;
+}
