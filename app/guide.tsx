@@ -1,12 +1,10 @@
 "use client";
 
 import { useEffect } from "react";
-import { useLenis } from "lenis/react";
 import { gsap, ScrollTrigger } from "@/lib/gsap";
 import { setLine } from "@/lib/voice";
 
-// What he does after landing, one entry per move. Arm 0 is the raised hand and negative swings it out to the left;
-// lean tilts him from the feet.
+// What he does once he has landed. Arm 0 is the raised hand and negative swings it out to the left; lean tilts him from the feet.
 const poses: Record<string, { arm: number[]; lean: number[] }> = {
   home: { arm: [16, 0, 16, 0, 16, 0], lean: [0] }, // wave
   "case-files": { arm: [-58, -48, -54], lean: [-3] }, // point
@@ -16,135 +14,380 @@ const poses: Record<string, { arm: number[]; lean: number[] }> = {
   request: { arm: [-58, -48, -54], lean: [-3] }, // point
 };
 
-// Mr. Clock is one element that lives in the hero. Every section keeps an empty [data-perch] for him beside its note,
-// so he flies between them in page coordinates and never lands on content.
-export function Guide() {
-  const lenis = useLenis();
+const GAP = 12; // between him and his note
+const EDGE = 8; // kept clear at the sides of the screen
+const arrows: Record<string, [number, number]> = { ArrowLeft: [-24, 0], ArrowRight: [24, 0], ArrowUp: [0, -24], ArrowDown: [0, 24] };
 
+const mix = (from: number, to: number, amount: number) => from + (to - from) * amount;
+const smooth = (p: number) => p * p * (3 - 2 * p);
+const find = (part: string) => document.querySelector<HTMLElement>(part)!;
+
+type Point = { x: number; y: number };
+
+// Mr. Clock's place is a function of scroll: each section has a stop, where he stands on its empty [data-perch], and between
+// two stops the scroll position alone decides where on the curve he is. Dragging lays a held position over that,
+// which hands him back to the curve as the next section scrolls in.
+export function Guide({ lines }: { lines: string[] }) {
   useEffect(() => {
-    if (!lenis) return;
     const mm = gsap.matchMedia();
 
     mm.add({ still: "(prefers-reduced-motion: reduce)", moving: "(prefers-reduced-motion: no-preference)" }, ({ conditions }) => {
       const still = conditions!.still;
+      const { clamp } = gsap.utils;
       const perches = gsap.utils.toArray<HTMLElement>("[data-perch]");
-      const notes = gsap.utils.toArray<HTMLElement>("[data-bubble]");
-      const [clock, body, arm, shadow] = ["[data-clock]", "[data-clock-body]", "[data-clock-arm]", "[data-shadow]"].map(
-        (part) => document.querySelector<HTMLElement>(part)!,
-      );
-      let tops: number[] = [];
-      let current = 0;
-      let flight: gsap.core.Timeline | undefined;
+      const [clock, handle, body, arm, shadow, note, text] = [
+        "[data-clock]",
+        "[data-clock-handle]",
+        "[data-clock-body]",
+        "[data-clock-arm]",
+        "[data-shadow]",
+        "[data-bubble]",
+        "[data-line]",
+      ].map(find);
 
-      // The last section whose top has passed `line`, a fraction of the screen height. The hero always owns the top of the page.
-      const sectionAt = (line: number) =>
-        tops.findLastIndex((top, i) => i === 0 || window.scrollY > Math.max(60, top - window.innerHeight * line));
+      let trigger: ScrollTrigger | undefined;
+      let stops: (Point & { at: number })[] = [];
+      let screen = { width: 0, height: 0, top: 0 };
+      let at: Point = { x: 0, y: 0 }; // where he is on the screen now
+      let near = 0; // the closest section
+      let lastScroll = 0;
+      let loose: boolean | undefined;
+      let held: (Point & { section: number; joined: number; target: number }) | undefined;
+      let grab: { id: number; x: number; y: number; before: typeof held; moved: boolean } | undefined;
+      let lastTap = -1000;
+      let flying = false;
+      let height = 0; // the highest he has been since he last stood still, 0 to 1
 
-      const sectionTops = () => perches.map((perch) => perch.closest("section")!.getBoundingClientRect().top + window.scrollY);
-
-      const spot = () => {
-        const home = perches[0].getBoundingClientRect();
-        const perch = perches[current].getBoundingClientRect();
-        return { x: perch.x - home.x, y: perch.y - home.y };
-      };
-
-      const settle = (timeline: gsap.core.Timeline) => {
-        const pose = poses[perches[current].dataset.perch!];
-        timeline
-          .addLabel("land")
-          .call(() => setLine(notes[current].textContent!), [], "land")
-          .fromTo(notes[current], { y: 8 }, { y: 0, opacity: 1, duration: 0.3, ease: "power2.out" }, "land+=0.08");
-        pose.arm.forEach((rotation, i) => timeline.to(arm, { rotation, duration: 0.2, ease: "sine.inOut" }, `land+=${i * 0.2}`));
-        pose.lean.forEach((rotation, i) => timeline.to(body, { rotation, duration: 0.2, ease: "sine.inOut" }, `land+=${i * 0.2}`));
-        if (still) timeline.progress(1);
-        // idle: he breathes from the feet up, so they never leave the paper
-        else timeline.to(body, { scaleY: 0.98, duration: 1.3, ease: "sine.inOut", repeat: -1, yoyo: true }, "land+=1.3");
-      };
-
-      const fly = (next: number) => {
-        if (next === current) return;
-        current = next;
-        flight?.kill();
-        flight = gsap.timeline();
-        if (still) {
-          gsap.set(notes, { opacity: 0 });
-          gsap.set(clock, spot());
-          return settle(flight);
-        }
-
-        // From a perch that has scrolled away he comes in from the edge of the screen, not from across the page.
-        const seen = clock.getBoundingClientRect();
-        const start = Number(gsap.getProperty(clock, "y")) - Math.min(0, seen.bottom) - Math.max(0, seen.top - window.innerHeight);
-        gsap.set(clock, { y: start });
-
-        const { x, y } = spot();
-        const across = x - Number(gsap.getProperty(clock, "x"));
-        const distance = Math.hypot(across, y - start);
-        const duration = gsap.utils.clamp(0.5, window.innerWidth < 1024 ? 0.65 : 0.85, distance / 750);
-        const touchdown = 0.14 + duration;
-        const lift = gsap.utils.clamp(14, 40, distance * 0.08);
-
-        flight
-          .to(notes, { opacity: 0, duration: 0.14, ease: "power1.out" }, 0)
-          .to(body, { scaleX: 1, scaleY: 1, duration: 0.14 }, 0)
-          .to(shadow, { opacity: 0, duration: 0.14, ease: "power1.out" }, 0.1)
-          .to(arm, { rotation: -24, duration: 0.25, ease: "sine.inOut" }, 0.1)
-          // x settles before y and he rises on the way, which bends the path and always brings him down onto his feet
-          .to(clock, { x, duration, ease: "sine.out" }, 0.14)
-          .to(clock, { y, duration, ease: "sine.inOut" }, "<")
-          .to(body, { rotation: gsap.utils.clamp(-13, 13, across / 28), duration: duration * 0.45, ease: "sine.out" }, "<")
-          .to(body, { y: -lift, duration: duration * 0.6, ease: "sine.out" }, "<")
-          .to(body, { y: 0, rotation: 0, duration: duration * 0.4, ease: "sine.in" }, ">")
-          .to(shadow, { opacity: 1, duration: 0.14, ease: "power1.in" }, touchdown - 0.12)
-          .to(body, { scaleX: 1.05, scaleY: 0.91, duration: 0.09, ease: "power2.out" }, touchdown)
-          .to(body, { scaleX: 1, scaleY: 1, duration: 0.24, ease: "power2.out" });
-        settle(flight);
-      };
-
-      // Scrolling down pushes him on at 60% of the screen, scrolling up pulls him back at 72%.
-      // The gap keeps a wobble at one line from making him flap.
-      const follow = () => fly(gsap.utils.clamp(sectionAt(0.6), sectionAt(0.72), current));
+      // --- where the scroll puts him
 
       const measure = () => {
-        tops = sectionTops();
-        if (flight && flight.time() < flight.labels.land) flight.seek("land");
-        gsap.set(clock, spot());
-        follow();
+        const padding = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop);
+        const max = ScrollTrigger.maxScroll(window);
+        screen = { width: document.documentElement.clientWidth, height: window.innerHeight, top: find("header").getBoundingClientRect().bottom };
+        stops = [];
+        perches.forEach((perch, i) => {
+          const box = perch.getBoundingClientRect();
+          const y = box.y + window.scrollY;
+          const top = perch.closest("section")!.getBoundingClientRect().top + window.scrollY;
+          // a section's stop is where its nav link scrolls to; the hero's is wherever he is first fully on screen
+          const stop = i ? Math.min(max, top - padding) : Math.max(0, y + box.height + 24 - screen.height);
+          stops.push({ x: box.x, y, at: Math.max(stop, (stops[i - 1]?.at ?? -1) + 1) });
+        });
+        if (held) Object.assign(held, inside(held));
       };
 
-      const begin = () => {
-        tops = sectionTops();
-        current = sectionAt(0.6);
-        gsap.set(clock, spot());
-        gsap.set(notes.filter((_, i) => i !== current), { opacity: 0 });
-        settle((flight = gsap.timeline()));
-        // Lenis runs on GSAP's ticker, so this is the same clock as everything else.
-        lenis.on("scroll", follow);
-        ScrollTrigger.addEventListener("refresh", measure);
+      const curve = (scroll: number) => {
+        const i = clamp(0, stops.length - 2, stops.findLastIndex((stop) => scroll >= stop.at));
+        const [a, b] = [stops[i], stops[i + 1]];
+        const span = b.at - a.at;
+        let p = clamp(0, 1, (scroll - a.at) / span);
+        if (still) p = Math.round(p);
+        const eased = smooth(p);
+        // He leaves and meets each rule at the page's own speed, so his feet stay on it, and swoops down the screen in between.
+        // tanh keeps that swoop on screen however long a section gets.
+        const y =
+          mix(a.y - a.at, b.y - b.at, eased) + 90 * Math.tanh((span * (eased - p)) / 90) + screen.height * 0.16 * Math.sin(Math.PI * p) ** 2;
+        return { x: mix(a.x, b.x, (p + eased) / 2), y: y + a.at + span * p, near: p < 0.5 ? i : i + 1, midway: p > 0.2 && p < 0.8 };
       };
 
-      // GSAP's clock keeps counting in a hidden tab: hold the flight, and catch the clock up before letting it go.
-      const holdWhenHidden = () => {
-        if (!document.hidden) gsap.ticker.tick();
-        flight?.paused(document.hidden);
+      const inside = ({ x, y }: Point) => ({
+        x: clamp(EDGE, screen.width - clock.offsetWidth - EDGE, x),
+        y: clamp(screen.top + EDGE, screen.height - clock.offsetHeight - EDGE, y),
+      });
+
+      const place = () => {
+        const scroll = trigger!.progress * trigger!.end;
+        const velocity = trigger!.getVelocity();
+        const on = curve(scroll);
+        let [x, y, free] = [on.x, on.y - scroll, on.midway];
+        near = on.near;
+
+        if (held) {
+          const way = Math.sign(near - held.section);
+          let target = 0;
+          if (way && !grab) {
+            const next = stops[held.section + way].at;
+            const half = (stops[held.section].at + next) / 2;
+            target = still ? 1 : smooth(clamp(0, 1, (scroll - half) / (next - half)));
+          }
+          if (still) held.joined = Math.max(held.joined, target);
+          else if (target !== held.target && !back?.isActive()) {
+            held.target = target;
+            // the hand-back is tied to scroll too; the short tween only stops a very fast scroll from teleporting him
+            gsap.to(held, { joined: target, duration: 0.3, ease: "power2.out", overwrite: true, onUpdate: place });
+          }
+          if (held.joined > 0.999) held = undefined;
+          else {
+            x = mix(held.x, x, held.joined);
+            y = mix(held.y, y, held.joined) - 40 * Math.sin(Math.PI * held.joined);
+            free = true;
+          }
+        }
+
+        // Near a heading he belongs to the page, otherwise to the screen. Phones scroll ahead of scripts,
+        // so whichever he is attached to is the one he cannot shake against.
+        if (free !== loose) {
+          loose = free;
+          Object.assign(clock.style, free ? { position: "fixed", left: "0", top: "0" } : { position: "", left: "", top: "" });
+        }
+        gsap.set(clock, free ? { x, y } : { x: x - stops[0].x, y: y + scroll - stops[0].y });
+
+        const across = scroll === lastScroll ? 0 : ((x - at.x) / (scroll - lastScroll)) * velocity;
+        const riding = !held || held.joined > 0;
+        lastScroll = scroll;
+        at = { x, y };
+
+        if (still) {
+          if (near !== said && !grab) settle();
+          return;
+        }
+        if (grab) return;
+        const speed = riding ? Math.abs(velocity) : 0;
+        if (speed > 60) {
+          if (!flying) takeOff();
+          float(speed / 1400, across / 80);
+          rest.restart(true);
+        }
+        if (shown) {
+          const spot = beside();
+          if (speed > 900 || near !== said || spot.side !== side) hide();
+          else {
+            noteX(spot.x - clamp(-22, 22, across / 40));
+            noteY(spot.y);
+          }
+        }
+      };
+
+      // --- how he carries himself
+
+      const air = { up: 0, tilt: 0 };
+      const carry = () => {
+        gsap.set(handle, { y: -18 * air.up, scale: 1 + 0.07 * air.up, rotation: air.tilt });
+        gsap.set(shadow, { opacity: 1 - 0.65 * air.up, scale: 1 + 0.35 * air.up });
+      };
+      const rise = gsap.quickTo(air, "up", { duration: 0.25, ease: "power3.out" });
+      const tilt = gsap.quickTo(air, "tilt", { duration: 0.35, ease: "power3.out", onUpdate: carry });
+      const float = (up: number, lean: number) => {
+        if (still) return;
+        height = Math.max(height, Math.min(1, up));
+        rise(Math.min(1, up));
+        tilt(clamp(-14, 14, lean));
+      };
+
+      let act: gsap.core.Timeline | undefined;
+      const perform = () => {
+        act?.kill();
+        return (act = gsap.timeline());
+      };
+
+      const takeOff = () => {
+        flying = true;
+        perform()
+          .to(arm, { rotation: -24, duration: 0.25, ease: "sine.inOut" })
+          .to(body, { rotation: 0, scaleX: 1, scaleY: 1, duration: 0.15 }, 0);
+      };
+
+      const settle = () => {
+        const pose = poses[perches[near].dataset.perch!];
+        const squash = height;
+        flying = false;
+        height = 0;
+        if (still) {
+          gsap.set(arm, { rotation: pose.arm.at(-1) });
+          gsap.set(body, { rotation: pose.lean.at(-1) });
+        } else {
+          float(0, 0);
+          const land = perform()
+            .to(body, { scaleX: 1 + 0.05 * squash, scaleY: 1 - 0.09 * squash, duration: 0.09, ease: "power2.out" }, 0.08)
+            .to(body, { scaleX: 1, scaleY: 1, duration: 0.24, ease: "power2.out" });
+          pose.arm.forEach((rotation, i) => land.to(arm, { rotation, duration: 0.2, ease: "sine.inOut" }, 0.1 + i * 0.2));
+          pose.lean.forEach((rotation, i) => land.to(body, { rotation, duration: 0.2, ease: "sine.inOut" }, 0.1 + i * 0.2));
+          // idle: he breathes from the feet up, so they never leave the paper
+          land.to(body, { scaleY: 0.98, duration: 1.3, ease: "sine.inOut", repeat: -1, yoyo: true }, 1.4);
+        }
+        say();
+      };
+      const rest = gsap.delayedCall(0.1, () => (grab ? float(1, 0) : settle())).pause();
+
+      // --- his note
+
+      let shown = false;
+      let said = -1;
+      let side = "";
+      const noteX = gsap.quickTo(note, "x", { duration: 0.3, ease: "power3.out" });
+      const noteY = gsap.quickTo(note, "y", { duration: 0.3, ease: "power3.out" });
+
+      // To his right if it fits, else his left, else above or below him. Offsets are from where the stylesheet puts it.
+      const beside = () => {
+        const { offsetWidth: w, offsetHeight: h, offsetLeft, offsetTop } = note;
+        const [cw, ch] = [clock.offsetWidth, clock.offsetHeight];
+        const right = at.x + cw + GAP + w <= screen.width - EDGE;
+        const left = at.x - GAP - w >= EDGE;
+        const floor = Math.max(screen.height - EDGE, at.y + ch); // he can start below the fold on a short phone
+        const above = at.y - GAP - h >= screen.top + EDGE;
+        const [x, y] =
+          right || left
+            ? [right ? cw + GAP : -GAP - w, clamp(screen.top + EDGE, floor - h, at.y + offsetTop) - at.y]
+            : [clamp(EDGE, screen.width - w - EDGE, at.x + (cw - w) / 2) - at.x, above ? -GAP - h : ch + GAP];
+        return { x: x - offsetLeft, y: y - offsetTop, side: right ? "right" : left ? "left" : above ? "above" : "below" };
+      };
+
+      const hide = () => {
+        shown = false;
+        gsap.to(note, { opacity: 0, duration: still ? 0 : 0.12, overwrite: "auto" });
+      };
+
+      const say = () => {
+        said = near;
+        text.textContent = lines[near];
+        setLine(lines[near]);
+        const spot = beside();
+        side = spot.side;
+        if (shown) {
+          noteX(spot.x);
+          noteY(spot.y);
+        } else {
+          shown = true;
+          noteX(spot.x, spot.x);
+          noteY(spot.y, spot.y);
+          gsap.to(note, { opacity: 1, duration: still ? 0 : 0.25, delay: still ? 0 : 0.12, overwrite: "auto" });
+        }
+      };
+
+      // --- picking him up
+
+      let back: gsap.core.Tween | undefined;
+      const hold = (point: Point) => {
+        back?.kill();
+        if (held) gsap.killTweensOf(held);
+        held = { ...inside(point), section: near, joined: 0, target: 0 };
+      };
+
+      const pickUp = (e: PointerEvent) => {
+        if (grab || !e.isPrimary || e.button) return;
+        handle.setPointerCapture(e.pointerId);
+        grab = { id: e.pointerId, x: e.clientX - at.x, y: e.clientY - at.y, before: back?.isActive() ? undefined : held, moved: false };
+        hold(at);
+        hide();
+        if (still) return;
+        float(1, 0);
+        perform()
+          .to(body, { rotation: 0, scaleX: 1, scaleY: 1, duration: 0.15 })
+          .to(arm, { rotation: 20, duration: 0.22, ease: "sine.inOut", repeat: -1, yoyo: true }, 0);
+      };
+
+      const drag = (e: PointerEvent) => {
+        if (!grab || !held || e.pointerId !== grab.id) return;
+        const to = { x: e.clientX - grab.x, y: e.clientY - grab.y };
+        if (!grab.moved && Math.hypot(to.x - held.x, to.y - held.y) < 4) return;
+        grab.moved = true;
+        Object.assign(held, inside(to));
+        float(1, e.movementX * 1.2);
+        rest.restart(true);
+        place();
+      };
+
+      // Heard on the window, for a release and a cancelled touch alike, so he can never stay stuck to the pointer.
+      const drop = (e: PointerEvent) => {
+        if (!grab || e.pointerId !== grab.id) return;
+        const { moved, before } = grab;
+        grab = undefined;
+        rest.pause();
+        if (moved) held!.section = near;
+        else held = before;
+        place();
+        const twice = !moved && e.timeStamp - lastTap < 350;
+        lastTap = moved ? -1000 : e.timeStamp;
+        if (twice && held) sendBack();
+        else settle();
+      };
+
+      const sendBack = () => {
+        if (!held) return;
+        gsap.killTweensOf(held);
+        if (still) {
+          held = undefined;
+          place();
+          return settle();
+        }
+        hide();
+        takeOff();
+        const on = curve(lastScroll);
+        const [across, distance] = [on.x - held.x, Math.hypot(on.x - held.x, on.y - lastScroll - held.y)];
+        back = gsap.to(held, {
+          joined: 1,
+          duration: clamp(0.35, 0.7, distance / 900),
+          ease: "power2.inOut",
+          onUpdate: () => {
+            if (held) float(Math.sin(Math.PI * held.joined), (across / 40) * Math.sin(Math.PI * held.joined));
+            place();
+          },
+          onComplete: settle,
+        });
+      };
+
+      const press = (e: KeyboardEvent) => {
+        const step = arrows[e.key];
+        if (!step) return;
+        e.preventDefault();
+        hold({ x: at.x + step[0], y: at.y + step[1] });
+        place();
+        rest.restart(true);
+      };
+      // Enter and Space reach a button as a click with no pointer behind it.
+      const enter = (e: MouseEvent) => e.detail === 0 && sendBack();
+
+      // --- start
+
+      const remeasure = () => {
+        measure();
+        place();
+      };
+      const begin = (e?: Event) => {
+        gsap.set(note, { opacity: 0 });
+        if (e) height = 1; // he has just flown in from the opening
+        measure();
+        // on a page that starts scrolled, onUpdate already runs inside create()
+        trigger = ScrollTrigger.create({
+          start: 0,
+          end: "max",
+          onUpdate: (self) => {
+            trigger = self;
+            place();
+          },
+        });
+        place();
+        settle();
+        ScrollTrigger.addEventListener("refresh", remeasure);
+        handle.addEventListener("pointerdown", pickUp);
+        handle.addEventListener("pointermove", drag);
+        window.addEventListener("pointerup", drop);
+        window.addEventListener("pointercancel", drop);
+        handle.addEventListener("keydown", press);
+        handle.addEventListener("click", enter);
       };
 
       if ("opening" in document.documentElement.dataset) window.addEventListener("opening-done", begin, { once: true });
       else begin();
-      document.addEventListener("visibilitychange", holdWhenHidden);
 
       return () => {
         window.removeEventListener("opening-done", begin);
-        document.removeEventListener("visibilitychange", holdWhenHidden);
-        lenis.off("scroll", follow);
-        ScrollTrigger.removeEventListener("refresh", measure);
-        flight?.kill();
-        gsap.set([clock, body, arm, shadow, ...notes], { clearProps: "all" });
+        ScrollTrigger.removeEventListener("refresh", remeasure);
+        handle.removeEventListener("pointerdown", pickUp);
+        handle.removeEventListener("pointermove", drag);
+        window.removeEventListener("pointerup", drop);
+        window.removeEventListener("pointercancel", drop);
+        handle.removeEventListener("keydown", press);
+        handle.removeEventListener("click", enter);
+        if (held) gsap.killTweensOf(held);
+        back?.kill();
+        act?.kill();
+        gsap.set([clock, handle, body, arm, shadow, note], { clearProps: "all" });
       };
     });
 
     return () => mm.revert();
-  }, [lenis]);
+  }, [lines]);
 
   return null;
 }

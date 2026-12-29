@@ -3,17 +3,24 @@ import clockArm from "@/assets/mr-clock-arm.webp";
 import clockBody from "@/assets/mr-clock-body.webp";
 import { Folder } from "./folder";
 import { Guide } from "./guide";
+import { Note } from "./note";
 import { Opening } from "./opening";
 import { SoundToggle } from "./sound-toggle";
 
-// id, heading, Mr. Clock's line, and where he stands on the heading's rule on desktop
+// id, heading, Mr. Clock's line, and where he stands on the heading's rule on desktop: left, right, left, right, middle, so he crosses the page as it scrolls
 const sections = [
-  ["case-files", "Case Files", "These are the case files. Open one folder.", "lg:mr-[26%]"],
-  ["timeline", "Timeline", "Timeline, in order. Nirala Labs began in November 2026.", "lg:mr-[6%]"],
-  ["service-forms", "Service Forms", "Nirala Labs services. Pick a form.", "lg:mr-[30%]"],
+  ["case-files", "Case Files", "These are the case files. Open one folder.", "lg:mr-[24%] xl:mr-[46%]"],
+  ["timeline", "Timeline", "Timeline, in order. Nirala Labs began in November 2026.", ""],
+  ["service-forms", "Service Forms", "Nirala Labs services. Pick a form.", "lg:mr-[26%] xl:mr-[46%]"],
   ["notes", "Notes", "Investigation notes. Research in progress.", ""],
-  ["request", "File a Request", "File a request. I’ll point you there.", "lg:mr-[22%]"],
+  ["request", "File a Request", "File a request. I’ll point you there.", "lg:mr-[22%] xl:mr-[30%]"],
 ];
+
+const greeting = "Hi, I’m Mr. Clock. Start with the case files.";
+const lines = [greeting, ...sections.map(([, , line]) => line)];
+
+// The empty box Mr. Clock stands in. One per section, so he never lands on content.
+const perch = "aspect-[720/633] w-20 shrink-0 lg:w-32";
 
 // Plays the opening once per session, never for reduced motion or deep links.
 // The timeout reveals the page anyway if the app's JavaScript is slow or fails.
@@ -24,7 +31,7 @@ export default function Home() {
     <>
       <script dangerouslySetInnerHTML={{ __html: startOpening }} />
       <Opening />
-      <Guide />
+      <Guide lines={lines} />
 
       <div id="page" className="overflow-x-clip">
         <header className="paper sticky top-0 z-40 border-b border-brown/25 bg-cream">
@@ -125,34 +132,38 @@ export default function Home() {
 
               </div>
 
-              <div className="pointer-events-none -mt-4 flex items-end gap-3 lg:absolute lg:bottom-[calc(100%-3.5rem)] lg:left-[4%] lg:mt-0">
-                <div data-perch="home" className="w-20 shrink-0 lg:w-32">
-                  <div data-clock className="relative z-30">
-                    <span data-shadow className="absolute inset-0">
+              <div className="-mt-4 max-[359px]:mt-3 lg:absolute lg:bottom-[calc(100%-3.5rem)] lg:left-[4%] lg:mt-0">
+                <div data-perch="home" className={perch}>
+                  <div data-clock className="pointer-events-none absolute z-30 w-20 lg:w-32">
+                    <span data-shadow className="absolute inset-0 origin-bottom">
                       <i className="absolute inset-x-[22%] -bottom-[2%] h-[6%] rounded-[50%] bg-brown/20 blur-[2px]" />
                       <i className="absolute -bottom-[0.5%] left-[32%] h-[3%] w-[14%] rounded-[50%] bg-brown/55 blur-[1px]" />
                       <i className="absolute -bottom-[1%] left-[59%] h-[3%] w-[15%] rounded-[50%] bg-brown/55 blur-[1px]" />
                     </span>
-                    <div data-clock-body className="origin-[50%_98%]">
-                      <Image
-                        data-clock-arm
-                        src={clockArm}
-                        alt=""
-                        sizes="18rem"
-                        loading="eager"
-                        className="absolute inset-0 origin-[23.2%_47.2%]"
-                      />
-                      <Image
-                        src={clockBody}
-                        alt="Mr. Clock, a smiling maroon wall clock in a bow tie, waving and carrying a case file"
-                        sizes="18rem"
-                        loading="eager"
-                        className="relative"
-                      />
-                    </div>
+                    <button
+                      type="button"
+                      data-clock-handle
+                      aria-label="Mr. Clock, your guide. Drag him anywhere or move him with the arrow keys. Press Enter to send him back."
+                      className="pointer-events-auto relative block w-full cursor-grab touch-none select-none [-webkit-touch-callout:none] active:cursor-grabbing"
+                    >
+                      <span data-clock-body className="block origin-[50%_98%]">
+                        <Image
+                          data-clock-arm
+                          src={clockArm}
+                          alt=""
+                          sizes="18rem"
+                          loading="eager"
+                          draggable={false}
+                          className="absolute inset-0 origin-[23.2%_47.2%]"
+                        />
+                        <Image src={clockBody} alt="" sizes="18rem" loading="eager" draggable={false} className="relative" />
+                      </span>
+                    </button>
+                    <Note data-bubble className="absolute bottom-2 left-[calc(100%+0.75rem)] lg:bottom-18">
+                      <span data-line>{greeting}</span>
+                    </Note>
                   </div>
                 </div>
-                <Note className="mb-2 lg:mb-18">Hi, I’m Mr. Clock. Start with the case files.</Note>
               </div>
             </div>
 
@@ -168,13 +179,12 @@ export default function Home() {
           </section>
 
           {/* shortcut: heading and rule only, each section gets its real content in a later prompt */}
-          {sections.map(([id, title, line, place], i) => (
+          {sections.map(([id, title, , place], i) => (
             <section key={id} id={id} className="min-h-[75svh] pt-12 lg:pt-16">
               <div className="border-b border-brown/25 lg:flex lg:items-end lg:justify-between">
                 <h2 className="font-display text-4xl font-semibold tracking-[-0.02em] lg:pb-4 lg:text-5xl">{title}</h2>
-                <div className={`mt-5 flex items-end gap-3 lg:mt-0 ${i % 2 ? "" : "max-lg:flex-row-reverse max-lg:gap-5"} ${place}`}>
-                  <div data-perch={id} className="aspect-[720/633] w-20 shrink-0 lg:w-32" />
-                  <Note className="mb-4 opacity-0 lg:mb-10">{line}</Note>
+                <div className={`flex h-28 items-end lg:h-auto ${i % 2 ? "" : "max-lg:justify-end"} ${place}`}>
+                  <div data-perch={id} className={perch} />
                 </div>
               </div>
             </section>
@@ -182,18 +192,6 @@ export default function Home() {
         </main>
       </div>
     </>
-  );
-}
-
-function Note({ className, children }: { className: string; children: string }) {
-  return (
-    <p
-      data-bubble
-      className={`paper sheet-shadow pointer-events-auto relative max-w-60 rotate-[1.4deg] bg-sheet px-3.5 pt-3.5 pb-2.5 font-display text-[0.9375rem] leading-snug text-pretty lg:px-4 lg:pt-4 lg:pb-3 lg:text-[1.0625rem] ${className}`}
-    >
-      <span className="absolute -top-2 left-6 h-4 w-14 -rotate-3 bg-manila/75 shadow-[0_1px_1px_--alpha(var(--color-brown)/15%)]" />
-      {children}
-    </p>
   );
 }
 
