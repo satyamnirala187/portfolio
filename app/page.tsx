@@ -2,16 +2,17 @@ import Image from "next/image";
 import clockArm from "@/assets/mr-clock-arm.webp";
 import clockBody from "@/assets/mr-clock-body.webp";
 import { Folder } from "./folder";
+import { Guide } from "./guide";
 import { Opening } from "./opening";
 import { SoundToggle } from "./sound-toggle";
 
-const greeting = "Hi, I’m Mr. Clock. Start with the case files.";
-
-const nav = [
-  ["case-files", "Case Files"],
-  ["timeline", "Timeline"],
-  ["service-forms", "Service Forms"],
-  ["notes", "Notes"],
+// id, heading, Mr. Clock's line, and where he stands on the heading's rule on desktop
+const sections = [
+  ["case-files", "Case Files", "These are the case files. Open one folder.", "lg:mr-[26%]"],
+  ["timeline", "Timeline", "Timeline, in order. Nirala Labs began in November 2026.", "lg:mr-[6%]"],
+  ["service-forms", "Service Forms", "Nirala Labs services. Pick a form.", "lg:mr-[30%]"],
+  ["notes", "Notes", "Investigation notes. Research in progress.", ""],
+  ["request", "File a Request", "File a request. I’ll point you there.", "lg:mr-[22%]"],
 ];
 
 // Plays the opening once per session, never for reduced motion or deep links.
@@ -23,6 +24,7 @@ export default function Home() {
     <>
       <script dangerouslySetInnerHTML={{ __html: startOpening }} />
       <Opening />
+      <Guide />
 
       <div id="page" className="overflow-x-clip">
         <header className="paper sticky top-0 z-40 border-b border-brown/25 bg-cream">
@@ -34,7 +36,7 @@ export default function Home() {
               aria-label="Main"
               className="order-last flex w-full justify-between text-[0.8125rem] sm:text-sm lg:order-none lg:mr-4 lg:w-auto lg:gap-8 lg:text-[0.9375rem]"
             >
-              {nav.map(([id, title]) => (
+              {sections.slice(0, 4).map(([id, title]) => (
                 <a
                   key={id}
                   href={`#${id}`}
@@ -44,7 +46,7 @@ export default function Home() {
                 </a>
               ))}
             </nav>
-            <SoundToggle line={greeting} />
+            <SoundToggle />
             <a
               href="#request"
               className="stamp px-2 py-1 text-[0.6875rem] tracking-wide transition-colors max-[359px]:px-1 max-[359px]:tracking-tight hover:bg-maroon hover:text-cream sm:px-3 sm:py-1.5 sm:text-xs"
@@ -57,7 +59,7 @@ export default function Home() {
         <main className="mx-auto max-w-[90rem] px-4 sm:px-10">
           <section
             id="home"
-            className="grid gap-y-6 pt-5 pb-8 sm:gap-y-9 sm:pt-10 lg:grid-cols-[6.5rem_minmax(0,1fr)_minmax(0,1fr)] lg:gap-y-0 lg:py-0"
+            className="grid gap-y-6 border-b border-brown/20 pt-5 pb-8 sm:gap-y-9 sm:pt-10 lg:grid-cols-[6.5rem_minmax(0,1fr)_minmax(0,1fr)] lg:gap-y-0 lg:py-0"
           >
             <div className="lg:col-start-2 lg:border-l lg:border-maroon/35 lg:pt-16 lg:pb-11 lg:pl-8">
               <h1
@@ -124,35 +126,33 @@ export default function Home() {
               </div>
 
               <div className="pointer-events-none -mt-4 flex items-end gap-3 lg:absolute lg:bottom-[calc(100%-3.5rem)] lg:left-[4%] lg:mt-0">
-                <div data-clock className="relative w-20 shrink-0 lg:w-32">
-                  <span data-shadow className="absolute inset-0">
-                    <i className="absolute inset-x-[22%] -bottom-[2%] h-[6%] rounded-[50%] bg-brown/20 blur-[2px]" />
-                    <i className="absolute -bottom-[0.5%] left-[32%] h-[3%] w-[14%] rounded-[50%] bg-brown/55 blur-[1px]" />
-                    <i className="absolute -bottom-[1%] left-[59%] h-[3%] w-[15%] rounded-[50%] bg-brown/55 blur-[1px]" />
-                  </span>
-                  <Image
-                    data-clock-arm
-                    src={clockArm}
-                    alt=""
-                    sizes="18rem"
-                    loading="eager"
-                    className="absolute inset-0 origin-[23.2%_47.2%]"
-                  />
-                  <Image
-                    src={clockBody}
-                    alt="Mr. Clock, a smiling maroon wall clock in a bow tie, waving and carrying a case file"
-                    sizes="18rem"
-                    loading="eager"
-                    className="relative"
-                  />
+                <div data-perch="home" className="w-20 shrink-0 lg:w-32">
+                  <div data-clock className="relative z-30">
+                    <span data-shadow className="absolute inset-0">
+                      <i className="absolute inset-x-[22%] -bottom-[2%] h-[6%] rounded-[50%] bg-brown/20 blur-[2px]" />
+                      <i className="absolute -bottom-[0.5%] left-[32%] h-[3%] w-[14%] rounded-[50%] bg-brown/55 blur-[1px]" />
+                      <i className="absolute -bottom-[1%] left-[59%] h-[3%] w-[15%] rounded-[50%] bg-brown/55 blur-[1px]" />
+                    </span>
+                    <div data-clock-body className="origin-[50%_98%]">
+                      <Image
+                        data-clock-arm
+                        src={clockArm}
+                        alt=""
+                        sizes="18rem"
+                        loading="eager"
+                        className="absolute inset-0 origin-[23.2%_47.2%]"
+                      />
+                      <Image
+                        src={clockBody}
+                        alt="Mr. Clock, a smiling maroon wall clock in a bow tie, waving and carrying a case file"
+                        sizes="18rem"
+                        loading="eager"
+                        className="relative"
+                      />
+                    </div>
+                  </div>
                 </div>
-                <p
-                  data-bubble
-                  className="paper sheet-shadow pointer-events-auto relative mb-2 max-w-60 rotate-[1.4deg] bg-sheet px-4 pt-4 pb-3 font-display text-[1.0625rem] leading-snug lg:mb-18"
-                >
-                  <span className="absolute -top-2 left-6 h-4 w-14 -rotate-3 bg-manila/75 shadow-[0_1px_1px_--alpha(var(--color-brown)/15%)]" />
-                  {greeting}
-                </p>
+                <Note className="mb-2 lg:mb-18">Hi, I’m Mr. Clock. Start with the case files.</Note>
               </div>
             </div>
 
@@ -167,15 +167,33 @@ export default function Home() {
             </div>
           </section>
 
-          {/* shortcut: empty anchor targets for the nav, each is replaced by its real section in a later prompt */}
-          {[...nav, ["request", "File a Request"]].map(([id, title]) => (
-            <section key={id} id={id} className="min-h-[50svh] border-t border-brown/20 py-10">
-              <h2 className="font-display text-4xl font-semibold">{title}</h2>
+          {/* shortcut: heading and rule only, each section gets its real content in a later prompt */}
+          {sections.map(([id, title, line, place], i) => (
+            <section key={id} id={id} className="min-h-[75svh] pt-12 lg:pt-16">
+              <div className="border-b border-brown/25 lg:flex lg:items-end lg:justify-between">
+                <h2 className="font-display text-4xl font-semibold tracking-[-0.02em] lg:pb-4 lg:text-5xl">{title}</h2>
+                <div className={`mt-5 flex items-end gap-3 lg:mt-0 ${i % 2 ? "" : "max-lg:flex-row-reverse max-lg:gap-5"} ${place}`}>
+                  <div data-perch={id} className="aspect-[720/633] w-20 shrink-0 lg:w-32" />
+                  <Note className="mb-4 opacity-0 lg:mb-10">{line}</Note>
+                </div>
+              </div>
             </section>
           ))}
         </main>
       </div>
     </>
+  );
+}
+
+function Note({ className, children }: { className: string; children: string }) {
+  return (
+    <p
+      data-bubble
+      className={`paper sheet-shadow pointer-events-auto relative max-w-60 rotate-[1.4deg] bg-sheet px-3.5 pt-3.5 pb-2.5 font-display text-[0.9375rem] leading-snug text-pretty lg:px-4 lg:pt-4 lg:pb-3 lg:text-[1.0625rem] ${className}`}
+    >
+      <span className="absolute -top-2 left-6 h-4 w-14 -rotate-3 bg-manila/75 shadow-[0_1px_1px_--alpha(var(--color-brown)/15%)]" />
+      {children}
+    </p>
   );
 }
 

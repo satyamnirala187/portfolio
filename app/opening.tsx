@@ -17,11 +17,6 @@ export function Opening() {
     const mm = gsap.matchMedia();
 
     mm.add("(prefers-reduced-motion: no-preference)", () => {
-      // He waves when he lands (or when the page loads without the opening), once more later, then rests.
-      const wave = gsap
-        .timeline({ delay: 0.6, repeat: 1, repeatDelay: 6 })
-        .to("[data-clock-arm]", { rotation: 16, duration: 0.22, ease: "sine.inOut", repeat: 5, yoyo: true });
-
       const html = document.documentElement;
       if (!html.dataset.opening) return;
       clearTimeout(Number(html.dataset.opening));
@@ -32,7 +27,6 @@ export function Opening() {
         lenis.start();
       };
       page.inert = true;
-      wave.pause();
       lenis.stop();
 
       // Mr. Clock is one element: he starts over the opening's centre box and flies back to his own place in the hero.
@@ -47,6 +41,7 @@ export function Opening() {
       opening.current = gsap
         .timeline()
         .set(clock, { zIndex: 60 })
+        .set("[data-bubble]", { opacity: 0 })
         .fromTo(
           clock,
           { x, y: y + 48, scale: scale * 0.92, rotation: -6, autoAlpha: 0 },
@@ -84,12 +79,11 @@ export function Opening() {
             gsap.set(clock, { clearProps: "all" });
             delete html.dataset.opening;
             release();
-            wave.restart();
+            window.dispatchEvent(new Event("opening-done")); // guide.tsx takes over: he waves and his note comes in
           },
           [],
           LANDING,
-        )
-        .from("[data-bubble]", { y: 8, autoAlpha: 0, duration: 0.3, ease: "power2.out" }, LANDING);
+        );
 
       return release;
     });
