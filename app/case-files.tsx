@@ -1,0 +1,468 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { useLenis } from "lenis/react";
+import { type CaseFile, files } from "@/lib/files";
+import { Flip, gsap, ScrollTrigger } from "@/lib/gsap";
+import { Folder } from "./folder";
+import { Perch } from "./perch";
+import { SoundToggle } from "./sound-toggle";
+
+const HIT = 0.95; // seconds from the click to the stamp, when Mr. Clock's hand comes down
+const SLIDE = 0.5;
+
+const tilts = ["-rotate-[0.9deg]", "rotate-[0.7deg] lg:mt-7", "-rotate-[0.5deg] lg:mt-2"];
+
+const around = (index: number) => (index + files.length) % files.length;
+const isStill = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+export function CaseFiles() {
+  const lenis = useLenis();
+  const [current, setCurrent] = useState(0);
+  const shown = useRef(0); // the same as `current`, but right even between two fast key presses
+  const list = useRef<HTMLUListElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const flight = useRef<gsap.core.Timeline>(null);
+  const slide = useRef<gsap.core.Timeline>(null);
+  const hit = useRef<gsap.core.Timeline>(null);
+  const swipe = useRef<{ id: number; x: number; y: number; at: number; active: boolean }>(null);
+
+  const cards = () => gsap.utils.toArray<HTMLElement>("[data-card]", list.current);
+  const panels = () => gsap.utils.toArray<HTMLElement>("[data-file]", dialog.current);
+  const part = (name: string) => dialog.current!.querySelector<HTMLElement>(name)!;
+
+  // The folders are dealt onto the desk by the scroll. A stamp is a hit, not a slide, so it lands by itself once its folder rests.
+  useEffect(() => {
+    const mm = gsap.matchMedia();
+    mm.add("(prefers-reduced-motion: no-preference)", () => {
+      list.current!.querySelectorAll("li").forEach((item, i) => {
+        gsap.from(item.querySelector("[data-deal]"), {
+          y: 90 + 30 * i,
+          rotation: [-3, 2, 4][i],
+          ease: "power2.out",
+          scrollTrigger: { trigger: item, start: "top 98%", end: "top 58%", scrub: true },
+        });
+        gsap.from(item.querySelector("[data-stamp]"), {
+          scale: 1.7,
+          autoAlpha: 0,
+          duration: 0.16,
+          delay: 0.09 * i,
+          ease: "power3.in",
+          scrollTrigger: { trigger: item, start: "top 60%", toggleActions: "play none none reverse" },
+        });
+      });
+    });
+    return () => mm.revert();
+  }, []);
+
+  // --- the folder's flight between the desk and the screen, played forwards to open and backwards to close
+
+  const fly = (index: number) => {
+    const card = cards()[index];
+    const panel = panels()[index];
+    const cover = part("[data-cover]");
+    const wide = matchMedia("(width >= 64rem)").matches;
+    const [left, right] = gsap.utils.toArray<HTMLElement>("[data-leaf]", panel);
+
+    flight.current?.kill();
+    cover.replaceChildren(card.cloneNode(true));
+    (cover.firstElementChild as HTMLElement).style.visibility = ""; // the card itself is hidden while its folder is out
+    gsap.set([cover, panel, left], { clearProps: "all" });
+    gsap.set(cover, { width: card.offsetWidth, height: card.offsetHeight });
+
+    // the closed cover starts exactly on its card and ends exactly on the page it covers
+    const from = Flip.fit(cover, card, { scale: true, getVars: true }) as { x: number; y: number; rotation: number };
+    const page = (wide ? right : panel).getBoundingClientRect();
+    const scale = page.width / card.offsetWidth;
+    const middle = page.x + page.width / 2;
+    const swing = { rotationY: 0, duration: 0.66 };
+
+    const timeline = gsap
+      .timeline({ paused: true, defaults: { duration: 0.6, ease: "power2.inOut" } })
+      .fromTo("[data-dim]", { opacity: 0 }, { opacity: 1, duration: 0.3, ease: "none" }, 0)
+      .fromTo(
+        cover,
+        { x: from.x, y: from.y, rotation: from.rotation, scale: 1 },
+        { x: middle - card.offsetWidth / 2, y: page.y + ((scale - 1) * card.offsetHeight) / 2, rotation: 0, scale },
+        0,
+      )
+      .fromTo(
+        panel,
+        {
+          x: from.x + card.offsetWidth / 2 - middle,
+          y: from.y - page.y,
+          scale: 1 / scale,
+          transformOrigin: `${middle - panel.getBoundingClientRect().x}px 0px`,
+        },
+        { x: 0, y: 0, scale: 1 },
+        0,
+      )
+      .fromTo(panel, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.12, ease: "none" }, 0.06)
+      .fromTo(
+        cover.firstElementChild,
+        { rotationY: 0, transformOrigin: "0% 50%", transformPerspective: 1800 },
+        { ...swing, rotationY: -180 },
+        0.16,
+      )
+      .fromTo("[data-controls]", { y: 14, opacity: 0 }, { y: 0, opacity: 1, duration: 0.25, ease: "power2.out" }, 0.45);
+    if (wide) timeline.fromTo(left, { rotationY: 180, transformOrigin: "100% 50%", transformPerspective: 1800 }, swing, 0.16);
+    return (flight.current = timeline);
+  };
+
+  // The stamp comes down on the page, and the paper gives a little under it.
+  const strike = (index: number, seconds: number) => {
+    hit.current?.progress(1);
+    const [stamp, page] = ["[data-stamp]", "[data-page]"].map((name) => panels()[index].querySelector(name));
+    hit.current = gsap
+      .timeline()
+      .fromTo(stamp, { scale: 1.5, autoAlpha: 0, transformOrigin: "85% 40%" }, { scale: 1, autoAlpha: 1, duration: 0.15, ease: "power3.in" }, seconds - 0.15)
+      .to(page, { keyframes: { y: [0, 3, 0] }, duration: 0.2, ease: "sine.inOut" }, seconds);
+    if (isStill()) hit.current.progress(1);
+  };
+
+  // guide.tsx brings Mr. Clock along: with a seat he sits there and points as the stamp lands, without one he goes home.
+  const callClock = (detail?: { seat: HTMLElement; line: string; hit: number }) => window.dispatchEvent(new CustomEvent("folder", { detail }));
+
+  const show = (index: number, seconds: number) => {
+    shown.current = index;
+    flushSync(() => setCurrent(index));
+    for (const page of [panels()[index], ...panels()[index].querySelectorAll("[data-page], [role=region]")]) page.scrollTop = 0;
+    cards().forEach((card, i) => (card.style.visibility = i === index ? "hidden" : ""));
+    strike(index, seconds);
+    callClock({ seat: part("[data-perch]"), line: files[index].says, hit: seconds });
+  };
+
+  const open = (index: number) => {
+    lenis?.stop();
+    dialog.current!.showModal();
+    part("button[data-controls]").focus();
+    const timeline = fly(index); // before show(), which hides the card
+    show(index, HIT);
+    if (isStill()) timeline.progress(1);
+    else timeline.play();
+  };
+
+  const turn = (step: 1 | -1) => {
+    if (flight.current?.reversed()) return; // already closing
+    flight.current?.progress(1);
+    slide.current?.progress(1);
+    const [from, to] = [shown.current, around(shown.current + step)].map((i) => panels()[i]);
+    const tidy = () => void gsap.set([from, to], { clearProps: "all" });
+    if (from.contains(document.activeElement)) dialog.current!.focus(); // that page is about to be switched off
+    show(around(shown.current + step), SLIDE);
+    if (isStill()) return tidy();
+    const away = step * innerWidth;
+    slide.current = gsap
+      .timeline({ defaults: { duration: SLIDE, ease: "power3.out" }, onComplete: tidy })
+      .set(from, { visibility: "visible" }, 0)
+      .to(from, { x: -away, rotation: -2 * step }, 0)
+      .fromTo(to, { x: Number(gsap.getProperty(to, "x")) || away, rotation: 2 * step }, { x: 0, rotation: 0 }, 0);
+  };
+
+  const close = () => {
+    if (flight.current?.reversed()) return;
+    slide.current?.progress(1);
+    hit.current?.progress(1);
+    if (isStill()) return dialog.current!.close();
+    const index = shown.current;
+    const place = cards()[index].closest("li")!;
+    const { top, bottom } = place.getBoundingClientRect();
+    // on phones the folders are far apart, so the page moves behind the sheet to the one going back
+    if (bottom < 160 || top > innerHeight - 160) {
+      lenis?.scrollTo(place, { immediate: true, force: true, offset: -72 });
+      ScrollTrigger.update(); // the folder lies still before its place is measured
+    }
+    callClock();
+    const timeline = flight.current?.isActive() ? flight.current : fly(index).progress(1);
+    timeline.eventCallback("onReverseComplete", () => dialog.current?.close()).timeScale(1.4).reverse();
+  };
+
+  // Runs however the folder was closed, also when the browser closes it by itself.
+  const closed = () => {
+    for (const { current } of [flight, slide, hit]) current?.progress(1).kill();
+    flight.current = null;
+    part("[data-cover]").replaceChildren();
+    gsap.set(panels(), { clearProps: "all" });
+    cards().forEach((card) => (card.style.visibility = ""));
+    lenis?.start();
+    cards()[shown.current].querySelector("button")!.focus({ preventScroll: true });
+    ScrollTrigger.update();
+  };
+
+  // --- swiping, with touch or a pen: the folder follows the finger, and the next one comes in beside it
+
+  const drag = (e: React.PointerEvent) => {
+    const start = swipe.current;
+    if (!start || e.pointerId !== start.id) return;
+    const [x, y] = [e.clientX - start.x, e.clientY - start.y];
+    if (!start.active) {
+      if (Math.abs(x) < 10 || Math.abs(x) < Math.abs(y)) return;
+      start.active = true;
+      flight.current?.progress(1);
+      slide.current?.progress(1);
+      e.currentTarget.setPointerCapture(e.pointerId);
+    }
+    const side = Math.sign(-x) || 1;
+    const [here, beside, other] = [0, side, -side].map((step) => panels()[around(shown.current + step)]);
+    gsap.set(other, { clearProps: "all" });
+    gsap.set(here, { x });
+    gsap.set(beside, { x: x + side * innerWidth, visibility: "visible" });
+  };
+
+  const release = (e: React.PointerEvent) => {
+    const start = swipe.current;
+    if (!start || e.pointerId !== start.id) return;
+    swipe.current = null;
+    if (!start.active) return;
+    const x = e.clientX - start.x;
+    const step = x < 0 ? 1 : -1;
+    const speed = Math.abs(x) / (e.timeStamp - start.at);
+    if (e.type === "pointerup" && (Math.abs(x) > innerWidth / 4 || (speed > 0.4 && Math.abs(x) > 24))) return turn(step);
+    const [here, beside] = [0, step].map((by) => panels()[around(shown.current + by)]);
+    slide.current = gsap
+      .timeline({ defaults: { duration: 0.3, ease: "power3.out" }, onComplete: () => void gsap.set([here, beside], { clearProps: "all" }) })
+      .to(here, { x: 0 }, 0)
+      .to(beside, { x: step * innerWidth }, 0);
+  };
+
+  return (
+    <>
+      <div className="pt-6 lg:pt-7">
+        <p className="font-mono text-sm font-semibold tracking-[0.06em] text-muted-brown">CASE FILES</p>
+        <h2 className="mt-1 font-display text-4xl leading-[1.02] font-semibold tracking-[-0.02em] text-balance lg:text-5xl">
+          Selected work, filed properly.
+        </h2>
+      </div>
+
+      <ul ref={list} className="mx-auto mt-10 grid max-w-[44rem] gap-y-14 pb-16 lg:mt-9 lg:max-w-none lg:grid-cols-3 lg:gap-x-7 lg:pb-20 xl:gap-x-10">
+        {files.map((file, i) => (
+          <li key={file.id} className="@container relative">
+            {/* where the folders are stacked, Mr. Clock sits on the edge of each one on the way down */}
+            {i > 0 && <Perch id={file.id} className="absolute right-[1%] bottom-[calc(100%-7.33cqw)] lg:hidden" />}
+            <div data-deal>
+              <div className={tilts[i]}>
+                <Cover file={file} tab={i} onOpen={() => open(i)} />
+              </div>
+            </div>
+          </li>
+        ))}
+      </ul>
+
+      <dialog
+        ref={dialog}
+        aria-labelledby={`file-${files[current].id}`}
+        data-lenis-prevent
+        tabIndex={-1} // so a click anywhere in it keeps the arrow keys working
+        className="file fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none touch-pan-y overflow-hidden bg-transparent p-0 text-brown outline-none backdrop:bg-transparent"
+        onCancel={(e) => {
+          e.preventDefault();
+          close();
+        }}
+        onClose={closed}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowRight") turn(1);
+          if (e.key === "ArrowLeft") turn(-1);
+        }}
+        onPointerDown={(e) => {
+          if (e.pointerType !== "mouse" && e.isPrimary && (e.target as Element).closest("[data-file]"))
+            swipe.current = { id: e.pointerId, x: e.clientX, y: e.clientY, at: e.timeStamp, active: false };
+        }}
+        onPointerMove={drag}
+        onPointerUp={release}
+        onPointerCancel={release}
+      >
+        <div data-dim onClick={close} className="absolute inset-0 max-lg:card max-lg:bg-manila lg:bg-brown/60" />
+
+        {files.map((file, i) => (
+          <OpenFolder key={file.id} file={file} away={i !== current} />
+        ))}
+
+        <div data-cover inert aria-hidden className="pointer-events-none absolute top-0 left-0 *:backface-hidden" />
+
+        <div className="absolute inset-x-(--side) top-(--top)">
+          <Perch id="folder" className="absolute right-15 bottom-full lg:right-[33%]" />
+          <button
+            type="button"
+            data-controls
+            onClick={close}
+            className="btn absolute right-0 bottom-full mb-3 gap-2 max-lg:mr-1 max-lg:size-12 max-lg:px-0 lg:mb-1"
+          >
+            <svg viewBox="0 0 16 16" fill="none" strokeWidth="1.8" strokeLinecap="round" aria-hidden className="size-4 stroke-current">
+              <path d="M3 3l10 10M13 3L3 13" />
+            </svg>
+            <span className="max-lg:sr-only">Close folder</span>
+          </button>
+        </div>
+
+        <div data-controls className="absolute inset-x-(--side) top-(--bottom) flex items-stretch justify-between gap-2 pt-3 lg:pt-5">
+          <Turn label="Previous" name={files[around(current - 1)].name} onClick={() => turn(-1)} />
+          <div className="paper sheet-shadow flex shrink-0 items-center bg-sheet px-2 max-[359px]:px-1 lg:px-4 [&>button]:text-center">
+            <SoundToggle />
+          </div>
+          <Turn label="Next" name={files[around(current + 1)].name} onClick={() => turn(1)} />
+        </div>
+        <p aria-live="polite" className="sr-only">
+          {files[current].name} folder
+        </p>
+      </dialog>
+    </>
+  );
+}
+
+function Cover({ file, tab, onOpen }: { file: CaseFile; tab: number; onOpen: () => void }) {
+  return (
+    <article data-card className="relative h-full transition-[translate] duration-250 ease-[cubic-bezier(0.23,1,0.32,1)] hover:-translate-y-1.5">
+      <div className="max-lg:hidden">
+        <Folder tab={tab} name={file.name} />
+      </div>
+      <div className="lg:hidden">
+        <Folder tab={tab % 2} name={file.name} />
+      </div>
+      <div className="relative px-[6%] pt-[12%] pb-[7%] sm:max-lg:grid sm:max-lg:grid-cols-2 sm:max-lg:gap-x-8 sm:max-lg:pt-[10%]">
+        <div className="relative self-start">
+          <div className="paper sheet-shadow relative flex aspect-[16/9.4] items-center justify-center bg-sheet">
+            {["top-0 left-0", "top-0 right-0 rotate-90", "right-0 bottom-0 rotate-180", "bottom-0 left-0 -rotate-90"].map((corner) => (
+              <i key={corner} className={`absolute size-6 bg-manila brightness-90 [clip-path:polygon(0_0,100%_0,0_100%)] ${corner}`} />
+            ))}
+            <p className="max-w-[12rem] text-center text-balance font-mono text-[0.8125rem] leading-snug text-muted-brown">Real screenshot to be filed</p>
+          </div>
+          <Stamp className="absolute right-[3%] -bottom-4 -rotate-[6deg] text-[1.625rem]">{file.stamp}</Stamp>
+        </div>
+        <div className="max-sm:mt-7 lg:mt-6">
+          <h3 className="font-display text-[2rem] leading-none font-semibold tracking-[-0.02em]">{file.name}</h3>
+          <p className="mt-2 font-mono text-[0.8125rem] text-muted-brown">
+            {file.type}, {file.year}
+          </p>
+          <p className="mt-3 text-lg leading-snug font-bold text-pretty">{file.outcome}</p>
+          <p className="mt-1.5 leading-snug text-pretty">{file.line}</p>
+          {/* the whole folder opens it */}
+          <button type="button" onClick={onOpen} className="btn mt-4 after:absolute after:inset-0">
+            Open Folder<span className="sr-only">: {file.name}</span>
+          </button>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+// Two pages in a manila folder on desktop, one full-screen sheet on phones.
+function OpenFolder({ file, away }: { file: CaseFile; away: boolean }) {
+  const glance = { Result: file.result, Status: file.status, "Built with": file.builtWith, Type: file.type };
+
+  return (
+    <article
+      data-file
+      aria-labelledby={`file-${file.id}`}
+      inert={away}
+      className={`absolute inset-x-(--side) top-(--top) h-[calc(var(--bottom)-var(--top))] max-lg:paper max-lg:sheet-shadow max-lg:overflow-x-hidden max-lg:overflow-y-auto max-lg:bg-sheet lg:grid lg:grid-cols-2 ${away ? "invisible" : ""}`}
+    >
+      <div data-leaf className="@container relative min-h-0 backface-hidden">
+        <div className="absolute inset-0 max-lg:hidden">
+          <Folder tab={0} name={file.name} />
+        </div>
+        <div
+          data-page
+          className="px-5 pt-7 lg:paper lg:sheet-shadow lg:absolute lg:inset-x-3.5 lg:top-[calc(7.33cqw+0.875rem)] lg:right-2 lg:bottom-3.5 lg:overflow-x-hidden lg:overflow-y-auto lg:bg-sheet lg:px-9 lg:pt-6 lg:pb-5"
+        >
+          <div className="relative">
+            <h2 id={`file-${file.id}`} className="font-display text-[clamp(2.25rem,10.5vw,3rem)] leading-none font-semibold tracking-[-0.025em] lg:text-[clamp(2.25rem,3.6vw,3.25rem)]">
+              {file.name}
+            </h2>
+            <p className="mt-2.5 font-mono text-[0.8125rem] text-muted-brown">
+              {file.type}, {file.year}
+            </p>
+            <Stamp className="mt-1 ml-auto w-fit -rotate-[7deg] text-[1.625rem] @[30rem]:absolute @[30rem]:top-7 @[30rem]:right-0 lg:text-[2rem]">{file.stamp}</Stamp>
+          </div>
+          <p className="mt-4 text-xl leading-snug font-bold text-pretty @[30rem]:mt-7">{file.outcome}</p>
+          <p className="mt-2 text-[1.0625rem] leading-relaxed lg:text-base lg:leading-[1.55] text-pretty">{file.line}</p>
+
+          <h3 className="mt-7 font-display text-2xl font-semibold lg:mt-6">At a glance</h3>
+          <dl className="mt-2 border-t border-brown/25">
+            {Object.entries(glance).map(([term, detail]) => (
+              <div key={term} className="grid grid-cols-[6.25rem_1fr] gap-x-3 border-b border-brown/15 py-2 leading-snug lg:py-1.5">
+                <dt className="text-muted-brown">{term}</dt>
+                <dd className="font-medium text-pretty">{detail}</dd>
+              </div>
+            ))}
+          </dl>
+
+          <div className="mt-6 flex flex-wrap gap-3 lg:mt-5">
+            {file.demo && <Out href={file.demo} name="Live Demo" of={file.name} className="btn-primary" />}
+            {file.github && <Out href={file.github} name="GitHub" of={file.name} className={file.demo ? "" : "btn-primary"} />}
+          </div>
+        </div>
+      </div>
+
+      <div data-leaf className="@container relative min-h-0">
+        <div className="folder-shadow absolute inset-0 top-[7.33cqw] max-lg:hidden">
+          <div className="card absolute inset-0 rounded-r-[3px] border-l border-brown/35 bg-manila" />
+        </div>
+        <div
+          tabIndex={0} // it scrolls and has nothing else in it to reach with the keyboard
+          role="region"
+          aria-label={`${file.name} details`}
+          className="px-5 pt-8 pb-10 lg:paper lg:sheet-shadow lg:absolute lg:inset-x-3.5 lg:top-[calc(7.33cqw+0.875rem)] lg:bottom-3.5 lg:left-2 lg:overflow-x-hidden lg:overflow-y-auto lg:bg-sheet lg:px-9 lg:pt-6 lg:pb-5"
+        >
+          <h3 className="font-display text-2xl font-semibold">Problem</h3>
+          <p className="mt-2 text-[1.0625rem] leading-relaxed lg:text-base lg:leading-[1.55] text-pretty">{file.problem}</p>
+
+          <h3 className="mt-7 font-display text-2xl font-semibold lg:mt-6">What Satyam built</h3>
+          {file.built.map((text) => (
+            <p key={text} className="mt-2 text-[1.0625rem] leading-relaxed lg:text-base lg:leading-[1.55] text-pretty">
+              {text}
+            </p>
+          ))}
+
+          <h3 className="mt-7 font-display text-2xl font-semibold lg:mt-6">Proof</h3>
+          <ul className="mt-2 list-[square] space-y-1.5 pl-5 text-[1.0625rem] leading-relaxed lg:text-base lg:leading-[1.55] marker:text-maroon">
+            {file.proof.map((text) => (
+              <li key={text}>{text}</li>
+            ))}
+          </ul>
+
+          <h3 className="mt-7 font-display text-2xl font-semibold lg:mt-6">Stack</h3>
+          <ul className="mt-3 flex flex-wrap gap-2">
+            {file.stack.map((name) => (
+              <li key={name} className="rounded-[2px] border border-brown/35 px-2 py-0.5 font-mono text-[0.8125rem]">
+                {name}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function Stamp({ className, children }: { className: string; children: string }) {
+  return (
+    <p data-stamp className={`stamp ink border-[5px] px-2.5 leading-tight tracking-[0.08em] ${className}`}>
+      {children}
+    </p>
+  );
+}
+
+function Out({ href, name, of, className }: { href: string; name: string; of: string; className: string }) {
+  return (
+    <a href={href} target="_blank" rel="noreferrer" className={`btn ${className}`}>
+      {name}
+      <span className="sr-only">: {of}, opens in a new tab</span>
+    </a>
+  );
+}
+
+function Turn({ label, name, onClick }: { label: "Previous" | "Next"; name: string; onClick: () => void }) {
+  const back = label === "Previous";
+  return (
+    <button type="button" onClick={onClick} className={`btn min-h-14 max-w-48 min-w-0 flex-1 flex-col gap-0.5 px-2 ${back ? "items-start sm:pl-3.5" : "items-end sm:pr-3.5"}`}>
+      <span className={`flex items-center gap-1.5 text-[0.8125rem] leading-none font-medium text-muted-brown ${back ? "" : "flex-row-reverse"}`}>
+        <svg viewBox="0 0 16 10" fill="none" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden className={`w-4 stroke-current ${back ? "" : "rotate-180"}`}>
+          <path d="M5 1L1 5l4 4M1.5 5H15" />
+        </svg>
+        {label}
+      </span>
+      <span className="font-display text-base leading-tight max-[359px]:text-[0.8125rem] sm:text-lg">{name}</span>
+    </button>
+  );
+}

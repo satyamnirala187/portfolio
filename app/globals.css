@@ -111,6 +111,18 @@
     drop-shadow(0 9px 12px --alpha(var(--color-brown) / 16%));
 }
 
+/* The front edge of a section, thick enough for Mr. Clock to sit on. */
+@utility ledge {
+  height: 0.4375rem;
+  border-radius: 1px;
+  background-color: var(--color-sheet);
+  box-shadow:
+    inset 0 -1px 0 --alpha(var(--color-brown) / 12%),
+    0 0 0 0.5px --alpha(var(--color-brown) / 40%),
+    0 1px 1px --alpha(var(--color-brown) / 22%),
+    0 6px 9px --alpha(var(--color-brown) / 12%);
+}
+
 @utility sheet-shadow {
   box-shadow:
     0 0 0 0.5px --alpha(var(--color-brown) / 22%),
@@ -118,17 +130,47 @@
     0 7px 14px --alpha(var(--color-brown) / 13%);
 }
 
+/* The open folder's box, shared by the pages, the controls above and below them, and Mr. Clock's seat. */
+dialog.file {
+  --top: 5.5rem;
+  --bottom: calc(100dvh - 5rem - env(safe-area-inset-bottom));
+  --side: 0.5rem;
+
+  @media (width >= 64rem) {
+    --height: min(100dvh - 13.5rem, 43rem);
+    --width: min(100vw - 6rem, 70rem, var(--height) * 2.1);
+    --top: calc((100dvh - var(--height) - 13.5rem) / 2 + 8.25rem);
+    --bottom: calc(var(--top) + var(--height));
+    --side: calc((100vw - var(--width)) / 2);
+  }
+}
+
 ::selection {
   background-color: var(--color-manila);
 }
 
 html {
+  --clock: 5rem; /* Mr. Clock's width, and the width of every seat kept free for him */
   color-scheme: only light;
+  background-color: var(--color-cream);
+  scrollbar-color: --alpha(var(--color-brown) / 45%) transparent;
   scroll-padding-top: 5.5rem; /* sticky header height */
   scrollbar-gutter: stable;
 
   @media (width >= 64rem) {
+    --clock: 6rem;
     scroll-padding-top: 3.25rem;
+  }
+
+  @media (width >= 75rem) {
+    --clock: 8rem;
+  }
+}
+
+/* An open folder dims the page. The strip kept free for the scrollbar is outside the dialog, so it is dimmed here. */
+@media (width >= 64rem) {
+  html:has(dialog[open]) {
+    background-color: color-mix(in srgb, var(--color-brown) 60%, var(--color-cream));
   }
 }
 

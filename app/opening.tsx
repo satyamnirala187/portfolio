@@ -61,10 +61,10 @@ export function Opening() {
         // the bits melt into him before he moves, so the two never part: a small hop, his shadow lands with his feet, and he waves
         .to(clock, { opacity: 1, duration: 0.3, ease: "sine.inOut" }, ALIVE - 0.25)
         .to("#opening canvas", { opacity: 0, duration: 0.14, ease: "sine.inOut" }, ALIVE)
-        .to("[data-clock-body]", { keyframes: { y: [0, -7, 0], scaleY: [1, 1.03, 1] }, duration: 0.36, ease: "sine.inOut" }, ALIVE + 0.14)
+        .to("[data-clock-handle]", { keyframes: { y: [0, -7, 0], scaleY: [1, 1.03, 1] }, duration: 0.36, ease: "sine.inOut" }, ALIVE + 0.14)
         .to("[data-shadow]", { opacity: 1, duration: 0.14, ease: "power1.in" }, ALIVE + 0.36)
-        .to("[data-clock-body]", { scaleX: 1.05, scaleY: 0.91, duration: 0.09, ease: "power2.out" }, ALIVE + 0.5)
-        .to("[data-clock-body]", { scaleX: 1, scaleY: 1, duration: 0.26, ease: "power2.out" })
+        .to("[data-clock-handle]", { scaleX: 1.04, scaleY: 0.93, duration: 0.09, ease: "power2.out" }, ALIVE + 0.5)
+        .to("[data-clock-handle]", { scaleX: 1, scaleY: 1, duration: 0.26, ease: "power2.out" })
         .to("[data-clock-arm]", { keyframes: { rotation: [0, 18, -4, 18, -4, 0] }, duration: 1.3, ease: "sine.inOut" }, ALIVE + 0.18)
 
         .call(setLine, [GREETING], NOTE) // silent unless Sound On was already pressed

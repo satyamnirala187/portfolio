@@ -3,6 +3,7 @@
 const QUIET_MS = 30_000;
 
 let on = false;
+const listeners = new Set<() => void>(); // every Sound On / Mute button
 let line = "";
 const saidAt = new Map<string, number>();
 
@@ -11,8 +12,16 @@ export function setLine(next: string) {
   if (on && Date.now() - (saidAt.get(line) ?? -Infinity) > QUIET_MS) speak();
 }
 
+export const isOn = () => on;
+
+export function onSound(listener: () => void) {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+}
+
 export function setSound(next: boolean) {
   on = next;
+  listeners.forEach((listener) => listener());
   saidAt.clear();
   if (on) speak();
   else window.speechSynthesis?.cancel();

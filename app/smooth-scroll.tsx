@@ -42,10 +42,10 @@ export function SmoothScroll({ children }: { children: React.ReactNode }) {
         anchors: { duration: 1.5, easing: gsap.parseEase("power2.inOut"), userData: { jump: true }, onStart: () => (push = 0) },
         virtualScroll: ({ deltaX, deltaY, event }) => {
           const lenis = lenisRef.current?.lenis;
-          // zooming, sideways swipes, touch and reduced motion are left alone
-          // shortcut: ignores data-lenis-prevent, check for it here once a scrollable box exists inside the page
+          // zooming, sideways swipes, touch and reduced motion are left alone, and so is anything that scrolls by itself
           if (event.type !== "wheel" || event.ctrlKey || Math.abs(deltaX) >= Math.abs(deltaY)) return true;
           if (!lenis || lenis.isStopped || lenis.prefersReducedMotion) return true;
+          if ((event.target as Element).closest("[data-lenis-prevent]")) return true;
           event.preventDefault();
           push = push * deltaY < 0 ? deltaY : push + deltaY; // turning round answers at once
           return false;

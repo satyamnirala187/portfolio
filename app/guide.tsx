@@ -5,18 +5,24 @@ import { useLenis } from "lenis/react";
 import { gsap, ScrollTrigger } from "@/lib/gsap";
 import { setLine } from "@/lib/voice";
 
-// What he does once he has landed. Arm 0 is the raised hand and negative swings it out to the left; lean tilts him from the feet.
+// What he does once he has sat down. Arm 0 is the raised hand and negative swings it out to the left; lean tilts him over his seat.
+const wave = { arm: [16, 0, 16, 0, 16, 0], lean: [0] };
+const point = { arm: [-92, -82, -88], lean: [-2] };
 const poses: Record<string, { arm: number[]; lean: number[] }> = {
-  home: { arm: [16, 0, 16, 0, 16, 0], lean: [0] }, // wave
-  "case-files": { arm: [-58, -48, -54], lean: [-3] }, // point
-  timeline: { arm: [-18], lean: [6, 3, 6] }, // walk
-  "service-forms": { arm: [26, 26, -96], lean: [4, 4, -4, 0] }, // stamp
-  notes: { arm: [10], lean: [-9] }, // curious
-  request: { arm: [-58, -48, -54], lean: [-3] }, // point
+  home: wave,
+  "case-files": point,
+  timeline: { arm: [-18], lean: [3, -2, 2, 0] },
+  "service-forms": { arm: [26, 26, -96], lean: [2, 2, -2, 0] }, // stamp
+  notes: { arm: [10], lean: [-4] }, // curious
+  request: point,
+  folder: { arm: [-112, -100, -108], lean: [-3, -2] }, // his hand comes down with the stamp
 };
+const quiet = { arm: [0], lean: [0] };
 
 const GAP = 12; // between him and his note
 const EDGE = 8; // kept clear at the sides of the screen
+const HEADROOM = 8; // between the header and him when his seat has to leave
+const LEGS = 0.21; // how much of his height is legs: he sinks by this much to sit down
 const arrows: Record<string, [number, number]> = { ArrowLeft: [-24, 0], ArrowRight: [24, 0], ArrowUp: [0, -24], ArrowDown: [0, 24] };
 
 const mix = (from: number, to: number, amount: number) => from + (to - from) * amount;
@@ -25,10 +31,13 @@ const find = (part: string) => document.querySelector<HTMLElement>(part)!;
 
 type Point = { x: number; y: number };
 
-// Mr. Clock floats down the page on one curve, and the scroll position alone decides where on it he is. The curve passes through
-// every section's empty [data-perch] at the scroll position its nav link leads to. A nav click takes him straight to the
-// target instead, and dragging holds him in place until the next section scrolls in.
-export function Guide({ lines }: { lines: string[] }) {
+type Visit = { seat: HTMLElement; line: string; hit: number };
+
+// Mr. Clock sits on the top edge of every section, in its empty [data-perch], and rides along with the page. When his seat
+// reaches the header he floats down to the next one, and the scroll position alone decides where on the way he is.
+// A nav click takes him straight to the target, dragging holds him in place until the next seat scrolls in,
+// and an open case file (case-files.tsx) calls him over with a "folder" event.
+export function Guide() {
   const lenis = useLenis();
 
   useEffect(() => {
@@ -38,7 +47,6 @@ export function Guide({ lines }: { lines: string[] }) {
     mm.add({ still: "(prefers-reduced-motion: reduce)", moving: "(prefers-reduced-motion: no-preference)" }, ({ conditions }) => {
       const still = conditions!.still;
       const { clamp } = gsap.utils;
-      const perches = gsap.utils.toArray<HTMLElement>("[data-perch]");
       const [clock, handle, body, arm, shadow, note, text] = [
         "[data-clock]",
         "[data-clock-handle]",
@@ -48,17 +56,22 @@ export function Guide({ lines }: { lines: string[] }) {
         "[data-bubble]",
         "[data-line]",
       ].map(find);
+      const legs = gsap.utils.toArray<HTMLElement>("[data-clock-leg]");
+      const home = clock.parentElement!;
 
       let trigger: ScrollTrigger | undefined;
-      // y is where he is on the screen at that stop, turn is the direction the curve has there
-      let stops: (Point & { at: number; link: number; turn: Point })[] = [];
+      // x and y are the seat's place on the page. He leaves it at the scroll position `at`, and arrives at `land`.
+      let stops: (Point & { at: number; land: number; link: number; perch: HTMLElement })[] = [];
       let screen = { width: 0, height: 0, top: 0 };
       let at: Point = { x: 0, y: 0 }; // where he is on the screen now
-      let near = 0; // the closest section
+      let near = 0; // the closest seat
+      let visit: Visit | undefined;
+      let standing = false;
+      let sink = 0; // LEGS in pixels
       let lastScroll = 0;
       let loose: boolean | undefined;
       let held: (Point & { section: number; joined: number; target: number }) | undefined;
-      let grab: { id: number; x: number; y: number; before: typeof held; moved: boolean } | undefined;
+      let grab: { id: number; x: number; y: number; moved: boolean } | undefined;
       let jump: (Point & { from: number; to: number }) | undefined;
       let lastTap = -1000;
       let flying = false;
@@ -70,50 +83,48 @@ export function Guide({ lines }: { lines: string[] }) {
         const padding = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop);
         const max = ScrollTrigger.maxScroll(window);
         screen = { width: document.documentElement.clientWidth, height: window.innerHeight, top: find("header").getBoundingClientRect().bottom };
+        sink = clock.offsetHeight * LEGS;
         stops = [];
-        perches.forEach((perch, i) => {
+        gsap.utils.toArray<HTMLElement>("#page [data-perch]").forEach((perch) => {
           const box = perch.getBoundingClientRect();
+          if (!box.width) return; // only used on the other screen size
           const y = box.y + window.scrollY;
+          const last = stops.at(-1);
+          const before = last?.at ?? -1;
+          const at = Math.max(before + 1, Math.min(max, y - screen.top - HEADROOM));
+          const ride = Math.min(screen.height * 0.45, (at - before) * 0.55);
+          // no flight is a dash: a long way down lands later, and a long way sideways sets off sooner
+          const land = last ? Math.min(at, Math.max(at - ride, before + (y - last.y) / 2)) : at - ride;
+          if (last) last.at = clamp(Math.max(0, last.land), last.at, land - 1.2 * Math.abs(box.x - last.x));
           const top = perch.closest("section")!.getBoundingClientRect().top + window.scrollY;
-          const link = clamp(0, max, top - padding);
-          // a section's stop is where its nav link scrolls to; the hero's is wherever he is first fully on screen
-          const at = i ? Math.max(link, stops[i - 1].at + 1) : Math.max(0, y + box.height + 24 - screen.height);
-          stops.push({ x: box.x, y: y - at, at, link, turn: { x: 0, y: 0 } });
+          stops.push({ x: box.x, y, at, land, link: clamp(0, max, top - padding), perch });
         });
-        // Each stop shares one direction with the stretches on both sides, so the curve has no corner. Their harmonic mean,
-        // or none where they oppose, keeps it from swinging past a stop and back.
-        const slope = (i: number, k: "x" | "y") => (stops[i + 1][k] - stops[i][k]) / (stops[i + 1].at - stops[i].at);
-        const turn = (i: number, k: "x" | "y") => {
-          const [a, b] = [slope(Math.max(0, i - 1), k), slope(Math.min(stops.length - 2, i), k)];
-          return a * b > 0 ? (2 * a * b) / (a + b) : 0;
-        };
-        stops.forEach((stop, i) => (stop.turn = { x: turn(i, "x"), y: turn(i, "y") }));
         if (held) Object.assign(held, inside(held));
       };
 
+      // Where he is on the screen at a scroll position. On his way he starts and ends at the page's own speed, so he
+      // lifts off one seat and settles on the next without a jolt.
       const curve = (scroll: number) => {
-        const i = clamp(0, stops.length - 2, stops.findLastIndex((stop) => scroll >= stop.at));
-        const [a, b] = [stops[i], stops[i + 1]];
-        const span = b.at - a.at;
-        let p = clamp(0, 1, (scroll - a.at) / span);
-        if (still) p = Math.round(p);
-        const along = (k: "x" | "y") =>
-          mix(a[k], b[k], smooth(p)) + span * p * (1 - p) * ((1 - p) * a.turn[k] - p * b.turn[k]); // a cubic Hermite curve
-        return { x: along("x"), y: along("y") + a.at + span * p, near: p < 0.5 ? i : i + 1 };
+        const i = Math.max(0, stops.findLastIndex((stop) => scroll >= stop.at));
+        const [a, b] = [stops[i], stops[i + 1] ?? stops[i]];
+        let p = a === b ? 0 : clamp(0, 1, (scroll - a.at) / (b.land - a.at));
+        if (still) p = p > 0.3 ? 1 : 0;
+        return { x: mix(a.x, b.x, smooth(p)), y: mix(a.y, b.y, smooth(p)) - scroll, near: p < 0.5 ? i : i + 1, seated: p === 0 || p === 1 };
       };
 
       const inside = ({ x, y }: Point) => ({
         x: clamp(EDGE, screen.width - clock.offsetWidth - EDGE, x),
-        y: clamp(screen.top + EDGE, screen.height - clock.offsetHeight - EDGE, y),
+        y: clamp((visit ? 0 : screen.top) + EDGE, screen.height - clock.offsetHeight - EDGE, y),
       });
 
       const place = () => {
         const scroll = trigger!.progress * trigger!.end;
         const velocity = trigger!.getVelocity();
-        const on = curve(scroll);
-        // He belongs to the screen, except where he is fixed to the page: before the first stop, and with reduced motion.
-        // Phones scroll ahead of scripts, so whichever he is attached to is the one he cannot shake against.
-        let [x, y, free] = [on.x, on.y - scroll, !still && scroll > stops[0].at];
+        const on = visit ? { ...visit.seat.getBoundingClientRect().toJSON(), near, seated: true } : curve(scroll);
+        const away = clock.parentElement !== home;
+        // Sitting, he belongs to the page, and on his way to the screen. Phones scroll ahead of scripts, so whichever
+        // he is attached to is the one he cannot shake against.
+        let [x, y, free] = [on.x, on.y, away || (!still && !on.seated)];
         near = on.near;
 
         if (jump) {
@@ -125,7 +136,7 @@ export function Guide({ lines }: { lines: string[] }) {
           } else if (lenis.isScrolling === "smooth" && lenis.userData.jump) {
             const goal = curve(end);
             x = mix(jump.x, goal.x, done);
-            y = mix(jump.y, goal.y - end, done);
+            y = mix(jump.y, goal.y, done);
             free = true;
           } else {
             jump = undefined; // the visitor took over the scroll on the way
@@ -138,9 +149,10 @@ export function Guide({ lines }: { lines: string[] }) {
           const way = Math.sign(near - held.section);
           let target = 0;
           if (way && !grab) {
-            const next = stops[held.section + way].at;
-            const half = (stops[held.section].at + next) / 2;
-            target = still ? 1 : smooth(clamp(0, 1, (scroll - half) / (next - half)));
+            const [from, to] = way > 0 ? [stops[held.section], stops[held.section + 1]] : [stops[held.section - 1], stops[held.section]];
+            const half = (from.at + to.land) / 2;
+            const end = way > 0 ? to.land : from.at;
+            target = still ? 1 : smooth(clamp(0, 1, (scroll - half) / (end - half)));
           }
           if (still) held.joined = Math.max(held.joined, target);
           else if (target !== held.target && !back?.isActive()) {
@@ -160,9 +172,10 @@ export function Guide({ lines }: { lines: string[] }) {
           loose = free;
           Object.assign(clock.style, free ? { position: "fixed", left: "0", top: "0" } : { position: "", left: "", top: "" });
         }
-        gsap.set(clock, free ? { x, y } : { x: x - stops[0].x, y: y + scroll - stops[0].y - stops[0].at });
+        gsap.set(clock, free ? { x, y } : { x: x - stops[0].x, y: y + scroll - stops[0].y });
 
         const across = scroll === lastScroll ? 0 : ((x - at.x) / (scroll - lastScroll)) * velocity;
+        const seated = on.seated && !held && !jump;
         const riding = !held || held.joined > 0;
         lastScroll = scroll;
         at = { x, y };
@@ -173,9 +186,16 @@ export function Guide({ lines }: { lines: string[] }) {
         }
         if (grab) return;
         const speed = riding ? Math.abs(velocity) : 0;
+        if (seated && flying) {
+          flying = false;
+          float(0, 0);
+        }
+        afloat(seated ? 0 : 1);
         if (speed > 60) {
-          if (!flying) takeOff();
-          float(Math.min(0.5, speed / 3000), across / 140 + velocity / 900, -velocity / 100);
+          if (!seated) {
+            if (!flying) takeOff();
+            float(Math.min(0.5, speed / 3000), across / 140 + velocity / 900, -velocity / 100);
+          }
           rest.restart(true);
         }
         if (shown) {
@@ -190,15 +210,33 @@ export function Guide({ lines }: { lines: string[] }) {
 
       // --- how he carries himself
 
-      // Lifted, tilted, pushed along by the water, and bobbing on it. The bob never stops, so it also draws the other three.
-      const air = { up: 0, tilt: 0, drift: 0, bob: 0 };
+      // Lifted, tilted, pushed along by the water, standing or sitting, and afloat or on something solid.
+      // The bob never stops, so it also draws the others: it rocks him while he floats, and swings his legs while he sits.
+      const air = { up: 0, tilt: 0, drift: 0, stand: 0, afloat: 0, bob: 0 };
       const carry = () => {
-        gsap.set(handle, { y: -18 * air.up + air.drift - 4 * air.bob, scale: 1 + 0.07 * air.up, rotation: air.tilt + 1.6 * air.bob - 0.8 });
-        gsap.set(shadow, { opacity: 1 - 0.65 * air.up - 0.15 * air.bob, scale: 1 + 0.35 * air.up + 0.04 * air.bob });
+        const seat = 1 - air.stand;
+        const rotation = air.tilt + (1.6 * air.bob - 0.8) * air.afloat;
+        gsap.set(handle, { y: sink * seat - 18 * air.up + air.drift - 4 * air.bob * air.afloat, scale: 1 + 0.07 * air.up, rotation });
+        gsap.set(shadow, {
+          y: sink * seat * air.afloat, // under his feet in the air, under his seat on an edge
+          opacity: 1 - 0.65 * air.up - 0.15 * air.bob * air.afloat,
+          scale: 1 + 0.35 * air.up,
+        });
+        legs.forEach((leg, i) =>
+          gsap.set(leg, { rotation: -0.8 * rotation, scaleY: 1 - 0.09 * seat * (i ? air.bob : 1 - air.bob), scaleX: i ? -1 : 1 }),
+        );
       };
       const rise = gsap.quickTo(air, "up", { duration: 0.35, ease: "power2.out" });
       const tilt = gsap.quickTo(air, "tilt", { duration: 0.7, ease: "power2.out" });
       const push = gsap.quickTo(air, "drift", { duration: 0.7, ease: "power2.out" });
+      const afloat = gsap.quickTo(air, "afloat", { duration: 0.5, ease: "power2.out" });
+      const upright = gsap.quickTo(air, "stand", { duration: 0.45, ease: "power2.inOut" });
+      const stand = (up: boolean) => {
+        standing = up;
+        if (!still) return void upright(up ? 1 : 0);
+        air.stand = up ? 1 : 0;
+        carry();
+      };
       const float = (up: number, lean: number, drift = 0) => {
         if (still) return;
         rise(up);
@@ -214,13 +252,15 @@ export function Guide({ lines }: { lines: string[] }) {
 
       const takeOff = () => {
         flying = true;
+        stand(false);
         perform()
           .to(arm, { rotation: -24, duration: 0.5, ease: "sine.inOut" })
           .to(body, { rotation: 0, scaleX: 1, scaleY: 1, duration: 0.4, ease: "sine.inOut" }, 0);
       };
 
       const settle = () => {
-        const pose = poses[perches[near].dataset.perch!];
+        const pose = poses[visit ? "folder" : stops[near].perch.dataset.perch!] ?? quiet;
+        const begin = visit ? 0 : 0.1;
         const squash = impact;
         flying = false;
         impact = 0;
@@ -232,8 +272,8 @@ export function Guide({ lines }: { lines: string[] }) {
           const land = perform()
             .to(body, { scaleX: 1 + 0.05 * squash, scaleY: 1 - 0.09 * squash, duration: 0.09, ease: "power2.out" }, 0.08)
             .to(body, { scaleX: 1, scaleY: 1, duration: 0.24, ease: "power2.out" });
-          pose.arm.forEach((rotation, i) => land.to(arm, { rotation, duration: 0.32, ease: "sine.inOut" }, 0.1 + i * 0.32));
-          pose.lean.forEach((rotation, i) => land.to(body, { rotation, duration: 0.32, ease: "sine.inOut" }, 0.1 + i * 0.32));
+          pose.arm.forEach((rotation, i) => land.to(arm, { rotation, duration: 0.32, ease: "sine.inOut" }, begin + i * 0.32));
+          pose.lean.forEach((rotation, i) => land.to(body, { rotation, duration: 0.32, ease: "sine.inOut" }, begin + i * 0.32));
         }
         say();
       };
@@ -256,13 +296,14 @@ export function Guide({ lines }: { lines: string[] }) {
       const beside = () => {
         const { offsetWidth: w, offsetHeight: h, offsetLeft, offsetTop } = note;
         const [cw, ch] = [clock.offsetWidth, clock.offsetHeight];
-        const right = at.x + cw + GAP + w <= screen.width - EDGE;
+        const top = (visit ? 0 : screen.top) + EDGE;
+        const right = !visit && at.x + cw + GAP + w <= screen.width - EDGE; // in an open folder the Close button is there
         const left = at.x - GAP - w >= EDGE;
         const floor = Math.max(screen.height - EDGE, at.y + ch); // he can start below the fold on a short phone
-        const above = at.y - 2 * GAP - h >= screen.top + EDGE; // twice the gap, because he floats upwards
+        const above = at.y - 2 * GAP - h >= top; // twice the gap, because he floats upwards
         const [x, y] =
           right || left
-            ? [right ? cw + GAP : -GAP - w, clamp(screen.top + EDGE, floor - h, at.y + offsetTop) - at.y]
+            ? [right ? cw + GAP : -GAP - w, clamp(top, floor - h, at.y + offsetTop) - at.y]
             : [clamp(EDGE, screen.width - w - EDGE, at.x + (cw - w) / 2) - at.x, above ? -2 * GAP - h : ch + GAP];
         return { x: x - offsetLeft, y: y - offsetTop, side: right ? "right" : left ? "left" : above ? "above" : "below" };
       };
@@ -274,8 +315,10 @@ export function Guide({ lines }: { lines: string[] }) {
 
       const say = () => {
         said = near;
-        text.textContent = lines[near];
-        setLine(lines[near]);
+        const line = visit?.line ?? stops[near].perch.dataset.says;
+        if (!line) return hide();
+        text.textContent = line;
+        setLine(line);
         const spot = beside();
         side = spot.side;
         if (shown) {
@@ -301,24 +344,25 @@ export function Guide({ lines }: { lines: string[] }) {
       const pickUp = (e: PointerEvent) => {
         if (grab || !e.isPrimary || e.button) return;
         handle.setPointerCapture(e.pointerId);
-        grab = { id: e.pointerId, x: e.clientX - at.x, y: e.clientY - at.y, before: back?.isActive() ? undefined : held, moved: false };
-        jump = undefined;
-        hold(at);
-        hide();
-        if (still) return;
-        impact = 1;
-        float(1, 0);
-        perform()
-          .to(body, { rotation: 0, scaleX: 1, scaleY: 1, duration: 0.15 })
-          .to(arm, { rotation: 20, duration: 0.22, ease: "sine.inOut", repeat: -1, yoyo: true }, 0);
+        grab = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
       };
 
       const drag = (e: PointerEvent) => {
-        if (!grab || !held || e.pointerId !== grab.id) return;
-        const to = { x: e.clientX - grab.x, y: e.clientY - grab.y };
-        if (!grab.moved && Math.hypot(to.x - held.x, to.y - held.y) < 4) return;
-        grab.moved = true;
-        Object.assign(held, inside(to));
+        if (!grab || e.pointerId !== grab.id) return;
+        if (!grab.moved) {
+          if (Math.hypot(e.clientX - grab.x, e.clientY - grab.y) < 4) return;
+          grab = { id: e.pointerId, x: grab.x - at.x, y: grab.y - at.y, moved: true };
+          jump = undefined;
+          impact = 1;
+          hold(at);
+          hide();
+          stand(true);
+          if (!still)
+            perform()
+              .to(body, { rotation: 0, scaleX: 1, scaleY: 1, duration: 0.15 })
+              .to(arm, { rotation: 20, duration: 0.22, ease: "sine.inOut", repeat: -1, yoyo: true }, 0);
+        }
+        Object.assign(held!, inside({ x: e.clientX - grab.x, y: e.clientY - grab.y }));
         float(1, e.movementX * 1.2);
         rest.restart(true);
         place();
@@ -327,16 +371,29 @@ export function Guide({ lines }: { lines: string[] }) {
       // Heard on the window, for a release and a cancelled touch alike, so he can never stay stuck to the pointer.
       const drop = (e: PointerEvent) => {
         if (!grab || e.pointerId !== grab.id) return;
-        const { moved, before } = grab;
+        const { moved } = grab;
         grab = undefined;
-        rest.pause();
-        if (moved) held!.section = near;
-        else held = before;
-        place();
-        const twice = !moved && e.timeStamp - lastTap < 350;
-        lastTap = moved ? -1000 : e.timeStamp;
-        if (twice && held) sendBack();
-        else settle();
+        if (moved) {
+          rest.pause();
+          held!.section = near;
+          lastTap = -1000;
+          place();
+          return settle();
+        }
+        const twice = e.timeStamp - lastTap < 350;
+        lastTap = e.timeStamp;
+        if (held && twice) sendBack();
+        else if (!held) getUp(!standing);
+      };
+
+      // A click: he pushes himself up from his seat, or sits down again.
+      const getUp = (up: boolean) => {
+        stand(up);
+        if (still) return;
+        const { arm: swing } = up ? wave : quiet;
+        const act = perform().to(body, { rotation: 0, scaleY: up ? 0.95 : 1, duration: 0.12, ease: "power2.out" });
+        act.to(body, { scaleY: 1, duration: 0.3, ease: "power2.out" });
+        swing.forEach((rotation, i) => act.to(arm, { rotation, duration: 0.28, ease: "sine.inOut" }, 0.1 + i * 0.28));
       };
 
       const sendBack = () => {
@@ -344,19 +401,20 @@ export function Guide({ lines }: { lines: string[] }) {
         gsap.killTweensOf(held);
         if (still) {
           held = undefined;
+          stand(false);
           place();
           return settle();
         }
         hide();
         takeOff();
         impact = 0.7;
-        const on = curve(lastScroll);
-        rejoin(clamp(0.45, 0.8, Math.hypot(on.x - held.x, on.y - lastScroll - held.y) / 800));
+        const on = visit?.seat.getBoundingClientRect() ?? curve(lastScroll);
+        rejoin(clamp(0.45, 0.8, Math.hypot(on.x - held.x, on.y - held.y) / 800));
       };
 
       // From wherever he is held, back onto the curve.
       const rejoin = (duration: number) => {
-        const across = curve(lastScroll).x - held!.x;
+        const across = (visit?.seat.getBoundingClientRect() ?? curve(lastScroll)).x - held!.x;
         back = gsap.to(held!, {
           joined: 1,
           duration,
@@ -369,9 +427,37 @@ export function Guide({ lines }: { lines: string[] }) {
         });
       };
 
+      // An open case file calls him to its edge, and sends him home when it closes. He moves into the dialog for that,
+      // because the browser puts a dialog above everything else on the page and switches the rest off.
+      const callOver = (e: Event) => {
+        const next = (e as CustomEvent<Visit | null>).detail ?? undefined;
+        const dialog = next?.seat.closest("dialog");
+        grab = jump = undefined;
+        hold(at);
+        Object.assign(held!, at);
+        visit = next;
+        if (dialog && clock.parentElement !== dialog) {
+          dialog.append(clock);
+          dialog.addEventListener("close", goHome, { once: true });
+          loose = undefined;
+        }
+        if (still) return sendBack();
+        hide();
+        takeOff();
+        impact = 0.5;
+        rejoin(next ? next.hit - 0.32 : 0.42);
+      };
+      const goHome = () => {
+        visit = undefined;
+        home.append(clock);
+        loose = undefined;
+        place();
+        if (still) settle();
+      };
+
       const leap = (e: MouseEvent) => {
         const hash = (e.target as Element).closest("a")?.hash;
-        const to = perches.findIndex((perch) => `#${perch.closest("section")!.id}` === hash);
+        const to = stops.findIndex(({ perch }) => `#${perch.closest("section")!.id}` === hash);
         if (still || to < 0 || Math.abs(stops[to].link - lastScroll) < 2) return;
         back?.kill();
         if (held) gsap.killTweensOf(held);
@@ -384,11 +470,16 @@ export function Guide({ lines }: { lines: string[] }) {
         if (!step) return;
         e.preventDefault();
         hold({ x: at.x + step[0], y: at.y + step[1] });
+        stand(true);
         place();
         rest.restart(true);
       };
       // Enter and Space reach a button as a click with no pointer behind it.
-      const enter = (e: MouseEvent) => e.detail === 0 && sendBack();
+      const enter = (e: MouseEvent) => {
+        if (e.detail) return;
+        if (held) sendBack();
+        else getUp(!standing);
+      };
 
       // --- start
 
@@ -398,7 +489,7 @@ export function Guide({ lines }: { lines: string[] }) {
       };
       const begin = (e?: Event) => {
         gsap.set(note, { opacity: 0 });
-        if (e) impact = 1; // he has just flown in from the opening
+        if (e) impact = air.stand = 1; // he has just flown in from the opening, and lands on his feet
         measure();
         // on a page that starts scrolled, onUpdate already runs inside create()
         trigger = ScrollTrigger.create({
@@ -410,10 +501,13 @@ export function Guide({ lines }: { lines: string[] }) {
           },
         });
         place();
+        carry();
+        stand(false);
         settle();
         if (!still) gsap.to(air, { bob: 1, duration: 1.7, ease: "sine.inOut", repeat: -1, yoyo: true, onUpdate: carry });
         ScrollTrigger.addEventListener("refresh", remeasure);
         document.addEventListener("click", leap);
+        window.addEventListener("folder", callOver);
         handle.addEventListener("pointerdown", pickUp);
         handle.addEventListener("pointermove", drag);
         window.addEventListener("pointerup", drop);
@@ -429,6 +523,7 @@ export function Guide({ lines }: { lines: string[] }) {
         window.removeEventListener("opening-done", begin);
         ScrollTrigger.removeEventListener("refresh", remeasure);
         document.removeEventListener("click", leap);
+        window.removeEventListener("folder", callOver);
         gsap.killTweensOf(air);
         handle.removeEventListener("pointerdown", pickUp);
         handle.removeEventListener("pointermove", drag);
@@ -439,12 +534,13 @@ export function Guide({ lines }: { lines: string[] }) {
         if (held) gsap.killTweensOf(held);
         back?.kill();
         act?.kill();
-        gsap.set([clock, handle, body, arm, shadow, note], { clearProps: "all" });
+        if (clock.parentElement !== home) home.append(clock);
+        gsap.set([clock, handle, body, arm, shadow, note, ...legs], { clearProps: "all" });
       };
     });
 
     return () => mm.revert();
-  }, [lines, lenis]);
+  }, [lenis]);
 
   return null;
 }
