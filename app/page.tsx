@@ -8,6 +8,7 @@ import { Guide } from "./guide";
 import { Note } from "./note";
 import { Opening } from "./opening";
 import { Perch, Roof } from "./perch";
+import { ServiceForms } from "./service-forms";
 import { SoundToggle } from "./sound-toggle";
 import { Timeline } from "./timeline";
 
@@ -16,10 +17,13 @@ import { Timeline } from "./timeline";
 const sections = [
   ["case-files", "Case Files", "These are the case files. Open\u00a0one\u00a0folder.", 0.9, 0.76],
   ["timeline", "Timeline", "Timeline, in order. Nirala Labs began in November 2026.", 0.98, 0.9],
-  ["service-forms", "Service Forms", "Nirala Labs services. Pick a form.", 1, 0.97],
+  ["service-forms", "Service Forms", "Nirala Labs services. Pick\u00a0a\u00a0form.", 1, 0.97],
   ["notes", "Notes", "Investigation notes. Research in progress.", 0.96, 0.9],
   ["request", "File a Request", "File a request. I’ll point you there.", 0.9, 0.72],
 ] as const;
+
+// shortcut: a section without an entry here is a heading only, until it gets its real content in a later prompt
+const content: Record<string, React.ReactNode> = { "case-files": <CaseFiles />, "service-forms": <ServiceForms /> };
 
 // Plays the opening once per session, never for reduced motion or deep links.
 // The timeout reveals the page anyway if the app's JavaScript is slow or fails.
@@ -182,18 +186,14 @@ export default function Home() {
             </div>
           </section>
 
-          {/* shortcut: the last three sections are a heading only, each gets its real content in a later prompt */}
           {sections.map(([id, title, says, phone, desk]) => {
             const roof = <Roof id={id} says={says} phone={phone} desk={desk} />;
             if (id === "timeline") return <Timeline key={id} roof={roof} />;
             return (
-              <section key={id} id={id} className="min-h-[75svh] pt-24 lg:pt-34">
-                {roof}
-                {id === "case-files" ? (
-                  <CaseFiles />
-                ) : (
-                  <h2 className="pt-7 font-display text-4xl font-semibold tracking-[-0.02em] lg:text-5xl">{title}</h2>
-                )}
+              <section key={id} id={id} className="min-h-[75svh]">
+                {/* his ledge stays under the header where the forms are stacked, so he can stamp every one of them */}
+                <div className={`pt-24 lg:pt-34 ${id === "service-forms" ? "z-10 max-lg:-mx-4 max-lg:px-4 sm:max-lg:-mx-10 sm:max-lg:px-10 strip:max-lg:paper strip:max-lg:sticky strip:max-lg:top-22 strip:max-lg:bg-cream" : ""}`}>{roof}</div>
+                {content[id] ?? <h2 className="pt-7 font-display text-4xl font-semibold tracking-[-0.02em] lg:text-5xl">{title}</h2>}
               </section>
             );
           })}

@@ -7,10 +7,10 @@ import { Stamp } from "./case-files";
 // In order. Only confirmed dates are printed: an entry without one has a name on its label instead.
 const entries: { label: string; title: string | string[]; role?: string }[] = [
   { label: "CSE + UI", title: "Computer Science student and UI designer" },
-  { label: "Builds", title: ["DataPilot", "SoundLikeMe", "RouteWise"] },
   { label: "May 2026–Present", title: "IEEE Computer Society, FOT", role: "Outreach Lead" },
   { label: "Jun 2026–Present", title: "Picapool" },
   { label: "Nov 2026", title: "Nirala Labs started" },
+  { label: "Builds, 2026", title: ["DataPilot", "SoundLikeMe", "RouteWise"] },
   { label: "Now", title: "Product\u2011minded builder" },
 ];
 
@@ -87,7 +87,7 @@ export function Timeline({ roof }: { roof: React.ReactNode }) {
   }, []);
 
   return (
-    <section ref={section} id="timeline" className="rail:h-[calc(300svh-3.25rem)]">
+    <section ref={section} id="timeline" className="pb-8 rail:h-[calc(300svh-3.25rem)] rail:pb-0">
       <div className="contents rail:sticky rail:top-13 rail:flex rail:h-[calc(100svh-3.25rem)] rail:flex-col">
         {/* Where the tags are a list, Mr. Clock's ledge stays under the header and they slide in beneath it. */}
         <div className="z-10 -mx-4 px-4 pt-24 sm:-mx-10 sm:px-10 lg:pt-34 strip:paper strip:sticky strip:top-22 strip:bg-cream strip:lg:top-13 rail:static">

@@ -34,14 +34,20 @@ type Point = { x: number; y: number };
 
 // x and y are the seat's place on the page. He leaves it at the scroll position `at`, and arrives at `land`.
 // A seat in a sticky part of its section stays still on the screen for the `held` pixels after `stuck`.
-type Stop = Point & { at: number; land: number; link: number; stuck: number; held: number; perch: HTMLElement };
+// `from` and `to` are the ends of the edge it is on, which is as wide as the perch's parent.
+type Stop = Point & { at: number; land: number; link: number; stuck: number; held: number; from: number; to: number; perch: HTMLElement };
+
+// Where he was put down, at the scroll position `since`. On an edge that is `seat`, and `down` is how far he has slid
+// onto it from `drop`.
+type Held = Point & { section: number; since: number; joined: number; target: number; seat?: HTMLElement; drop: Point; down: number };
 
 type Visit = { seat: HTMLElement; line: string; hit: number };
 
 // Mr. Clock sits on the top edge of every section, in its empty [data-perch], and rides along with the page. When his seat
 // reaches the header he floats down to the next one, and the scroll position alone decides where on the way he is.
-// A nav click takes him straight to the target, dragging holds him in place until the next seat scrolls in,
-// and an open case file (case-files.tsx) calls him over with a "folder" event.
+// A nav click takes him straight to the target, and dragging holds him in place until the next seat scrolls in.
+// Put down on an edge, he sits there, and that spot is his seat on it from then on. An open case file (case-files.tsx)
+// calls him over with a "folder" event, and a service form (service-forms.tsx) has him stamp with a "stamp" event.
 export function Guide() {
   const lenis = useLenis();
 
@@ -74,10 +80,13 @@ export function Guide() {
       let sink = 0; // LEGS in pixels
       let lastScroll = 0;
       let loose: boolean | undefined;
-      let held: (Point & { section: number; joined: number; target: number }) | undefined;
+      let held: Held | undefined;
+      let origin: Point = { x: 0, y: 0 }; // where the stylesheet puts him on the page
+      const moved = new Map<HTMLElement, number>(); // seats the visitor chose, 0 to 1 along their edge
       let grab: { id: number; x: number; y: number; moved: boolean } | undefined;
       let jump: (Point & { from: number; to: number }) | undefined;
       let lastTap = -1000;
+      let seated = true;
       let flying = false;
       let impact = 0; // how hard he lands, 0 to 1: only after being carried or sent somewhere
 
@@ -101,6 +110,10 @@ export function Guide() {
           const held = sticky ? section.offsetHeight - part.offsetHeight : 0;
           const stuck = sticky ? top - parseFloat(getComputedStyle(part).top) : 0;
           const y = sticky ? top + box.y - part.getBoundingClientRect().y : box.y + window.scrollY;
+          const edge = perch.parentElement!.getBoundingClientRect();
+          const [from, to] = [edge.left, edge.right - box.width];
+          const x = moved.has(perch) ? mix(from, to, moved.get(perch)!) : box.x;
+          if (!stops.length) origin = { x: box.x, y };
           const last = stops.at(-1);
           const before = last?.at ?? -1;
           const met = Math.max(before + 1, Math.min(max, y - screen.top - HEADROOM)); // his seat would reach the header here
@@ -108,13 +121,20 @@ export function Guide() {
           const ride = Math.min(screen.height * 0.45, (there - before) * 0.55);
           // no flight is a dash: a long way down lands later, and a long way sideways sets off sooner
           const land = last ? Math.min(there, Math.max(there - ride, before + (y - last.y - last.held) / 2)) : there - ride;
-          if (last) last.at = clamp(Math.max(0, last.land, last.stuck + last.held), last.at, land - 1.2 * Math.abs(box.x - last.x));
-          stops.push({ x: box.x, y, at: Math.min(max, met + held), land, link: clamp(0, max, top - padding), stuck, held, perch });
+          if (last) last.at = clamp(Math.max(0, last.land), last.at, land - 1.2 * Math.abs(x - last.x));
+          stops.push({ x, y, at: Math.min(max, met + held), land, link: clamp(0, max, top - padding), stuck, held, from, to, perch });
         });
         if (held) Object.assign(held, inside(held));
       };
 
       const carried = ({ stuck, held }: Stop, scroll: number) => clamp(0, held, scroll - stuck);
+      const height = (stop: Stop, scroll: number) => stop.y + carried(stop, scroll) - scroll; // of a seat, on the screen
+
+      // The seat he is on, or nearest to.
+      const here = () => {
+        const seat = held && held.joined < 0.5 ? stops.findIndex(({ perch }) => perch === held!.seat) : -1;
+        return seat < 0 ? near : seat;
+      };
 
       // Where he is on the screen at a scroll position. On his way he starts and ends at the page's own speed, so he
       // lifts off one seat and settles on the next without a jolt.
@@ -127,7 +147,7 @@ export function Guide() {
         const ride = carried(stops[near], scroll);
         return {
           x: mix(a.x, b.x, smooth(p)),
-          y: mix(a.y + carried(a, scroll), b.y + carried(b, scroll), smooth(p)) - scroll,
+          y: mix(height(a, scroll), height(b, scroll), smooth(p)),
           near,
           seated: p === 0 || p === 1,
           stuck: ride > 0 && ride < stops[near].held,
@@ -147,6 +167,7 @@ export function Guide() {
         // Sitting, he belongs to the page, and on his way or on a sticky seat to the screen. Phones scroll ahead of
         // scripts, so whichever he is attached to is the one he cannot shake against.
         let [x, y, free] = [on.x, on.y, away || (!still && (!on.seated || on.stuck))];
+        let sits = on.seated;
         near = on.near;
 
         if (jump) {
@@ -167,14 +188,27 @@ export function Guide() {
           }
         }
 
+        const seat = held && stops.find(({ perch }) => perch === held!.seat);
+        if (held && seat) {
+          const y = height(seat, scroll);
+          const spot = inside({ x: seat.x, y });
+          Object.assign(held, { x: mix(held.drop.x, spot.x, held.down), y: mix(held.drop.y, spot.y, held.down) });
+          sits = held.down === 1 && spot.y === y;
+          // the scroll has him on this same seat, so it can take over
+          if (sits && on.seated && stops[near] === seat) held = undefined;
+        } else if (held) sits = false;
+
         if (held) {
           const way = Math.sign(near - held.section);
           let target = 0;
           if (way && !grab) {
             const [from, to] = way > 0 ? [stops[held.section], stops[held.section + 1]] : [stops[held.section - 1], stops[held.section]];
             const half = (from.at + to.land) / 2;
-            const end = way > 0 ? to.land : from.at;
-            target = still ? 1 : smooth(clamp(0, 1, (scroll - half) / (end - half)));
+            const reach = way * screen.height * 0.25;
+            const start = way > 0 ? Math.max(half, held.since) : Math.min(half, held.since);
+            const end = way > 0 ? Math.max(to.land, start + reach) : Math.min(from.at, start + reach);
+            const done = clamp(0, 1, (scroll - start) / (end - start));
+            target = still ? Math.ceil(done) : smooth(done);
           }
           if (still) held.joined = Math.max(held.joined, target);
           else if (target !== held.target && !back?.isActive()) {
@@ -183,7 +217,12 @@ export function Guide() {
             gsap.to(held, { joined: target, duration: 0.6, ease: "power2.out", overwrite: true, onUpdate: place });
           }
           if (held.joined > 0.999) held = undefined;
-          else {
+          else if (seat && sits && !held.joined) {
+            // sitting on an edge he was put on before the scroll brought him there
+            [x, y] = [held.x, held.y];
+            free = scroll > seat.stuck && carried(seat, scroll) < seat.held;
+          } else {
+            sits = false;
             x = mix(held.x, x, held.joined);
             y = mix(held.y, y, held.joined) - (away ? 0 : 40) * Math.sin(Math.PI * held.joined); // not up into the header on his way to a folder
             free = true;
@@ -194,16 +233,16 @@ export function Guide() {
           loose = free;
           Object.assign(clock.style, free ? { position: "fixed", left: "0", top: "0" } : { position: "", left: "", top: "" });
         }
-        gsap.set(clock, free ? { x, y } : { x: x - stops[0].x, y: y + scroll - stops[0].y });
+        gsap.set(clock, free ? { x, y } : { x: x - origin.x, y: y + scroll - origin.y });
 
         const across = scroll === lastScroll ? 0 : ((x - at.x) / (scroll - lastScroll)) * velocity;
-        const seated = on.seated && !held && !jump;
+        seated = sits && !jump;
         const riding = !held || held.joined > 0;
         lastScroll = scroll;
         at = { x, y };
 
         if (still) {
-          if (near !== said && !grab) settle();
+          if (here() !== said && !grab) settle();
           return;
         }
         if (grab) return;
@@ -221,8 +260,8 @@ export function Guide() {
           rest.restart(true);
         }
         if (shown) {
-          const spot = beside();
-          if (speed > 900 || near !== said || spot.side !== side) hide();
+          const spot = spots().find((spot) => spot.side === side);
+          if (speed > 900 || here() !== said || !spot || !(seated || held)) hide();
           else {
             noteX(spot.x - clamp(-12, 12, across / 60));
             noteY(spot.y);
@@ -283,7 +322,7 @@ export function Guide() {
       };
 
       const settle = () => {
-        const pose = poses[visit ? "folder" : stops[near].perch.dataset.perch!] ?? quiet;
+        const pose = poses[visit ? "folder" : stops[here()].perch.dataset.perch!] ?? quiet;
         const begin = visit ? 0 : 0.1;
         const squash = impact;
         flying = false;
@@ -316,20 +355,29 @@ export function Guide() {
       const noteX = gsap.quickTo(note, "x", { duration: 0.3, ease: "power3.out" });
       const noteY = gsap.quickTo(note, "y", { duration: 0.3, ease: "power3.out" });
 
-      // To his right if it fits, else his left, else above or below him. Offsets are from where the stylesheet puts it.
-      const beside = () => {
+      // Where his note fits beside him, best place first. Offsets are from where the stylesheet puts it.
+      const spots = () => {
         const { offsetWidth: w, offsetHeight: h, offsetLeft, offsetTop } = note;
         const [cw, ch] = [clock.offsetWidth, clock.offsetHeight];
         const top = (visit ? 0 : screen.top) + EDGE;
-        const right = !visit && at.x + cw + GAP + w <= screen.width - EDGE; // in an open folder the × is there
-        const left = at.x - GAP - w >= EDGE;
         const floor = Math.max(screen.height - EDGE, at.y + ch); // he can start below the fold on a short phone
-        const above = at.y - 2 * GAP - h >= top; // twice the gap, because he floats upwards
-        const [x, y] =
-          right || left
-            ? [right ? cw + GAP : -GAP - w, clamp(top, floor - h, at.y + offsetTop) - at.y]
-            : [clamp(EDGE, screen.width - w - EDGE, at.x + (cw - w) / 2) - at.x, above ? -2 * GAP - h : ch + GAP];
-        return { x: x - offsetLeft, y: y - offsetTop, side: right ? "right" : left ? "left" : above ? "above" : "below" };
+        const level = clamp(top, floor - h, at.y + offsetTop) - at.y - offsetTop;
+        const centre = clamp(EDGE, screen.width - w - EDGE, at.x + (cw - w) / 2) - at.x - offsetLeft;
+        return [
+          { side: "right", x: cw + GAP - offsetLeft, y: level, fits: !visit && at.x + cw + GAP + w <= screen.width - EDGE }, // in an open folder the × is there
+          { side: "left", x: -GAP - w - offsetLeft, y: level, fits: at.x - GAP - w >= EDGE },
+          { side: "above", x: centre, y: -2 * GAP - h - offsetTop, fits: at.y - 2 * GAP - h >= top }, // twice the gap, because he floats upwards
+          { side: "below", x: centre, y: ch + GAP - offsetTop, fits: visit || at.y + ch + GAP + h <= screen.height - EDGE },
+        ].filter(({ fits }) => fits);
+      };
+
+      // Nothing to read or press is under it there.
+      const clear = ({ x, y }: Point) => {
+        const [left, top] = [at.x + note.offsetLeft + x, at.y + note.offsetTop + y];
+        return gsap.utils.toArray<HTMLElement>("#page main :is(h1, h2, h3, p, a, button, dt, dd)").every((el) => {
+          const box = el.getBoundingClientRect();
+          return clock.contains(el) || box.right <= left || box.left >= left + note.offsetWidth || box.bottom <= top || box.top >= top + note.offsetHeight;
+        });
       };
 
       const hide = () => {
@@ -338,12 +386,14 @@ export function Guide() {
       };
 
       const say = () => {
-        said = near;
-        const line = visit?.line ?? stops[near].perch.dataset.says;
+        said = here();
+        const line = visit?.line ?? stops[said].perch.dataset.says;
         if (!line) return hide();
         text.textContent = line;
         setLine(line);
-        const spot = beside();
+        // The space above every edge is kept free for it, but not below. On his way down it would cover what he passes.
+        const spot = seated || held || visit ? spots().find((spot) => visit || (seated && spot.side !== "below") || clear(spot)) : undefined;
+        if (!spot) return hide();
         side = spot.side;
         if (shown) {
           noteX(spot.x);
@@ -362,7 +412,22 @@ export function Guide() {
       const hold = (point: Point) => {
         back?.kill();
         if (held) gsap.killTweensOf(held);
-        held = { ...inside(point), section: near, joined: 0, target: 0 };
+        const drop = inside(point);
+        held = { ...drop, section: near, since: lastScroll, joined: 0, target: 0, drop, down: 0 };
+      };
+
+      // Let go on the edge of a section, he sits down on it right there.
+      const sitDown = () => {
+        const off = (stop: Stop) => Math.abs(height(stop, lastScroll) - at.y);
+        const half = clock.offsetWidth / 2;
+        const [seat] = stops.filter(({ from, to }) => at.x > from - half && at.x < to + half).sort((a, b) => off(a) - off(b));
+        if (visit || !seat || off(seat) > clock.offsetHeight / 2) return;
+        moved.set(seat.perch, (clamp(seat.from, seat.to, at.x) - seat.from) / (seat.to - seat.from || 1));
+        measure();
+        Object.assign(held!, { seat: seat.perch, drop: at, section: stops.findIndex(({ perch }) => perch === seat.perch) });
+        stand(false);
+        if (still) held!.down = 1;
+        else gsap.to(held!, { down: 1, duration: 0.25, ease: "power2.out", onUpdate: place, onComplete: say });
       };
 
       const pickUp = (e: PointerEvent) => {
@@ -399,15 +464,26 @@ export function Guide() {
         grab = undefined;
         if (moved) {
           rest.pause();
-          held!.section = near;
+          Object.assign(held!, { section: near, since: lastScroll });
           lastTap = -1000;
+          sitDown();
           place();
           return settle();
         }
         const twice = e.timeStamp - lastTap < 350;
         lastTap = e.timeStamp;
-        if (held && twice) sendBack();
-        else if (!held) getUp(!standing);
+        if (twice && astray()) reset();
+        else if (!held || held.seat) getUp(!standing);
+      };
+      const astray = () => !!held || moved.has(stops[near].perch);
+      const reset = () => {
+        if (!held) hold(at);
+        held!.seat = undefined;
+        if (!visit) {
+          moved.clear();
+          measure();
+        }
+        sendBack();
       };
 
       // A click: he pushes himself up from his seat, or sits down again.
@@ -503,8 +579,21 @@ export function Guide() {
       // Enter and Space reach a button as a click with no pointer behind it.
       const enter = (e: MouseEvent) => {
         if (e.detail) return;
-        if (held) sendBack();
+        if (astray()) reset();
         else getUp(!standing);
+      };
+
+      // His hand comes down `hit` seconds from now, together with the stamp on a form.
+      const strike = (e: Event) => {
+        if (grab || still) return;
+        const hit = (e as CustomEvent<number>).detail;
+        perform()
+          .to(arm, { rotation: 30, duration: hit - 0.1, ease: "power2.out" })
+          .to(body, { rotation: 2, scaleX: 1, scaleY: 1, duration: hit - 0.1, ease: "power2.out" }, 0)
+          .to(arm, { rotation: -104, duration: 0.1, ease: "power2.in" })
+          .to(body, { rotation: -3, duration: 0.1, ease: "power2.in" }, "<")
+          .to(arm, { rotation: -92, duration: 0.3, ease: "sine.inOut" }, "+=0.12")
+          .to(body, { rotation: 0, duration: 0.3, ease: "sine.inOut" }, "<");
       };
 
       // --- start
@@ -534,6 +623,7 @@ export function Guide() {
         ScrollTrigger.addEventListener("refresh", remeasure);
         document.addEventListener("click", leap);
         window.addEventListener("folder", callOver);
+        window.addEventListener("stamp", strike);
         handle.addEventListener("pointerdown", pickUp);
         handle.addEventListener("pointermove", drag);
         window.addEventListener("pointerup", drop);
@@ -550,6 +640,7 @@ export function Guide() {
         ScrollTrigger.removeEventListener("refresh", remeasure);
         document.removeEventListener("click", leap);
         window.removeEventListener("folder", callOver);
+        window.removeEventListener("stamp", strike);
         gsap.killTweensOf(air);
         handle.removeEventListener("pointerdown", pickUp);
         handle.removeEventListener("pointermove", drag);
