@@ -9,7 +9,7 @@ import { Folder } from "./folder";
 import { Perch } from "./perch";
 import { SoundToggle } from "./sound-toggle";
 
-const HIT = 0.95; // seconds from the click to the stamp, when Mr. Clock's hand comes down
+const HIT = 1.05; // seconds from the click to the stamp, when Mr. Clock's hand comes down
 const SLIDE = 0.5;
 
 const tilts = ["-rotate-[0.9deg]", "rotate-[0.7deg] lg:mt-7", "-rotate-[0.5deg] lg:mt-2"];
@@ -76,7 +76,8 @@ export function CaseFiles() {
     const page = (wide ? right : panel).getBoundingClientRect();
     const scale = page.width / card.offsetWidth;
     const middle = page.x + page.width / 2;
-    const swing = { rotationY: 0, duration: 0.66 };
+    const swing = { rotationY: 0, duration: 0.64, ease: "sine.inOut" };
+    const hinge = (width: number) => ({ transformPerspective: 6 * width }); // far enough away that the cover stays on the screen as it stands up
 
     const timeline = gsap
       .timeline({ paused: true, defaults: { duration: 0.6, ease: "power2.inOut" } })
@@ -101,12 +102,15 @@ export function CaseFiles() {
       .fromTo(panel, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.12, ease: "none" }, 0.06)
       .fromTo(
         cover.firstElementChild,
-        { rotationY: 0, transformOrigin: "0% 50%", transformPerspective: 1800 },
+        { rotationY: 0, transformOrigin: "0% 50%", ...hinge(card.offsetWidth) },
         { ...swing, rotationY: -180 },
-        0.16,
+        0.24,
       )
-      .fromTo("[data-controls]", { y: 14, opacity: 0 }, { y: 0, opacity: 1, duration: 0.25, ease: "power2.out" }, 0.45);
-    if (wide) timeline.fromTo(left, { rotationY: 180, transformOrigin: "100% 50%", transformPerspective: 1800 }, swing, 0.16);
+      // near edge-on, print would be crushed or cut off by the cover, so only bare paper is seen then
+      .fromTo(cover.querySelectorAll("[data-ink]"), { opacity: 1 }, { opacity: 0, duration: 0.1, ease: "none" }, 0.4)
+      .fromTo(panel.querySelectorAll("[data-ink]"), { opacity: 0 }, { opacity: 1, duration: 0.18, ease: "none" }, wide ? 0.6 : 0.5)
+      .fromTo(wide ? "[data-controls]" : "[data-controls], [data-sound]", { y: 14, opacity: 0 }, { y: 0, opacity: 1, duration: 0.25, ease: "power2.out" }, 0.45);
+    if (wide) timeline.fromTo(left, { rotationY: 180, transformOrigin: "100% 50%", ...hinge(page.width) }, swing, 0.24);
     return (flight.current = timeline);
   };
 
@@ -121,7 +125,7 @@ export function CaseFiles() {
     if (isStill()) hit.current.progress(1);
   };
 
-  // guide.tsx brings Mr. Clock along: with a seat he sits there and points as the stamp lands, without one he goes home.
+  // guide.tsx brings Mr. Clock along: with a seat he stands there and points as the stamp lands, without one he goes home.
   const callClock = (detail?: { seat: HTMLElement; line: string; hit: number }) => window.dispatchEvent(new CustomEvent("folder", { detail }));
 
   const show = (index: number, seconds: number) => {
@@ -280,13 +284,26 @@ export function CaseFiles() {
 
         <div data-cover inert aria-hidden className="pointer-events-none absolute top-0 left-0 *:backface-hidden" />
 
+        {/* The page's own sound button is out of reach behind the folder. On desktop this one lies exactly over it. */}
+        <div className="pointer-events-none absolute inset-x-0 top-0 mx-auto flex max-w-[90rem] justify-end pt-2.5 pr-18 lg:items-center lg:gap-x-6 lg:pt-1 lg:pr-10">
+          <div
+            data-sound
+            className="pointer-events-auto max-lg:[&>button]:decoration-maroon lg:paper lg:sheet-shadow lg:-mx-2.5 lg:bg-sheet lg:px-2.5"
+          >
+            <SoundToggle />
+          </div>
+          <span aria-hidden className="stamp invisible px-3 py-1.5 text-xs tracking-wide max-lg:hidden">
+            File a Request
+          </span>
+        </div>
+
         <div className="absolute inset-x-(--side) top-(--top)">
-          <Perch id="folder" className="absolute right-15 bottom-full lg:right-[33%]" />
+          <Perch id="folder" className="absolute right-15 bottom-[calc(100%-var(--edge))] lg:right-[33%]" />
           <button
             type="button"
             data-controls
             onClick={close}
-            className="btn absolute right-0 bottom-full mb-3 gap-2 max-lg:mr-1 max-lg:size-12 max-lg:px-0 lg:mb-1"
+            className="btn absolute right-0 bottom-full gap-2 max-lg:mr-1 max-lg:mb-16 max-lg:size-12 max-lg:px-0 lg:mb-1"
           >
             <svg viewBox="0 0 16 16" fill="none" strokeWidth="1.8" strokeLinecap="round" aria-hidden className="size-4 stroke-current">
               <path d="M3 3l10 10M13 3L3 13" />
@@ -297,9 +314,6 @@ export function CaseFiles() {
 
         <div data-controls className="absolute inset-x-(--side) top-(--bottom) flex items-stretch justify-between gap-2 pt-3 lg:pt-5">
           <Turn label="Previous" name={files[around(current - 1)].name} onClick={() => turn(-1)} />
-          <div className="paper sheet-shadow flex shrink-0 items-center bg-sheet px-2 max-[359px]:px-1 lg:px-4 [&>button]:text-center">
-            <SoundToggle />
-          </div>
           <Turn label="Next" name={files[around(current + 1)].name} onClick={() => turn(1)} />
         </div>
         <p aria-live="polite" className="sr-only">
@@ -319,17 +333,27 @@ function Cover({ file, tab, onOpen }: { file: CaseFile; tab: number; onOpen: () 
       <div className="lg:hidden">
         <Folder tab={tab % 2} name={file.name} />
       </div>
-      <div className="relative px-[6%] pt-[12%] pb-[7%] sm:max-lg:grid sm:max-lg:grid-cols-2 sm:max-lg:gap-x-8 sm:max-lg:pt-[10%]">
+      <div data-ink className="relative px-[6%] pt-[12%] pb-[7%] sm:max-lg:grid sm:max-lg:grid-cols-2 sm:max-lg:gap-x-8 sm:max-lg:pt-[10%]">
         <div className="relative self-start">
-          <div className="paper sheet-shadow relative flex aspect-[16/9.4] items-center justify-center bg-sheet">
-            {["top-0 left-0", "top-0 right-0 rotate-90", "right-0 bottom-0 rotate-180", "bottom-0 left-0 -rotate-90"].map((corner) => (
-              <i key={corner} className={`absolute size-6 bg-manila brightness-90 [clip-path:polygon(0_0,100%_0,0_100%)] ${corner}`} />
-            ))}
-            <p className="max-w-[12rem] text-center text-balance font-mono text-[0.8125rem] leading-snug text-muted-brown">Real screenshot to be filed</p>
+          {/* an album mount, waiting for its photo */}
+          <div className="paper sheet-shadow aspect-[16/9.4] bg-sheet p-[4.5%]">
+            <div className="relative flex h-full items-center justify-center border border-brown/20 bg-manila/35 shadow-[inset_0_1px_4px_--alpha(var(--color-brown)/14%)]">
+              {["-top-1 -left-1", "-top-1 -right-1 rotate-90", "-right-1 -bottom-1 rotate-180", "-bottom-1 -left-1 -rotate-90"].map((corner) => (
+                <svg key={corner} viewBox="0 0 28 28" aria-hidden className={`absolute size-7 ${corner}`}>
+                  <path d="M0 0H28L0 28Z" className="fill-[color-mix(in_oklab,var(--color-manila)_62%,var(--color-brown))]" />
+                  <path d="M3 21L21 3" fill="none" className="stroke-cream/45" />
+                </svg>
+              ))}
+              <p className="paper sheet-shadow relative -mt-4 -rotate-[1.2deg] bg-sheet px-3 pt-2.5 pb-1.5 text-center font-mono text-[0.8125rem] leading-snug text-muted-brown">
+                <span className="absolute -top-1.5 left-1/2 h-3 w-10 -translate-x-1/2 rotate-2 bg-manila/85" />
+                Real screenshot <span className="block">to be filed</span>
+              </p>
+            </div>
           </div>
-          <Stamp className="absolute right-[3%] -bottom-4 -rotate-[6deg] text-[1.625rem]">{file.stamp}</Stamp>
+          {/* struck across the edge of the mount, the way a stamp ties a photo to its page */}
+          <Stamp className="absolute right-[11%] -bottom-4 -rotate-[6deg] lg:-bottom-5 text-[1.625rem]">{file.stamp}</Stamp>
         </div>
-        <div className="max-sm:mt-7 lg:mt-6">
+        <div className="max-sm:mt-10 lg:mt-7">
           <h3 className="font-display text-[2rem] leading-none font-semibold tracking-[-0.02em]">{file.name}</h3>
           <p className="mt-2 font-mono text-[0.8125rem] text-muted-brown">
             {file.type}, {file.year}
@@ -365,31 +389,38 @@ function OpenFolder({ file, away }: { file: CaseFile; away: boolean }) {
           data-page
           className="px-5 pt-7 lg:paper lg:sheet-shadow lg:absolute lg:inset-x-3.5 lg:top-[calc(7.33cqw+0.875rem)] lg:right-2 lg:bottom-3.5 lg:overflow-x-hidden lg:overflow-y-auto lg:bg-sheet lg:px-9 lg:pt-6 lg:pb-5"
         >
-          <div className="relative">
-            <h2 id={`file-${file.id}`} className="font-display text-[clamp(2.25rem,10.5vw,3rem)] leading-none font-semibold tracking-[-0.025em] lg:text-[clamp(2.25rem,3.6vw,3.25rem)]">
-              {file.name}
-            </h2>
-            <p className="mt-2.5 font-mono text-[0.8125rem] text-muted-brown">
-              {file.type}, {file.year}
-            </p>
-            <Stamp className="mt-1 ml-auto w-fit -rotate-[7deg] text-[1.625rem] @[30rem]:absolute @[30rem]:top-7 @[30rem]:right-0 lg:text-[2rem]">{file.stamp}</Stamp>
-          </div>
-          <p className="mt-4 text-xl leading-snug font-bold text-pretty @[30rem]:mt-7">{file.outcome}</p>
-          <p className="mt-2 text-[1.0625rem] leading-relaxed lg:text-base lg:leading-[1.55] text-pretty">{file.line}</p>
+          <div data-ink className="lg:flex lg:min-h-full lg:flex-col">
+            <div className="relative">
+              <h2 id={`file-${file.id}`} className="font-display text-[clamp(2.25rem,10.5vw,3rem)] leading-none font-semibold tracking-[-0.025em] lg:text-[clamp(2.25rem,3.6vw,3.25rem)]">
+                {file.name}
+              </h2>
+              <p className="mt-2.5 font-mono text-[0.8125rem] text-muted-brown">
+                {file.type}, {file.year}
+              </p>
+              <Stamp className="mt-1 ml-auto w-fit -rotate-[7deg] text-[1.625rem] @[30rem]:absolute @[30rem]:top-7 @[30rem]:right-0 lg:text-[2rem]">{file.stamp}</Stamp>
+            </div>
+            <p className="mt-4 text-xl leading-snug font-bold text-pretty @[30rem]:mt-7">{file.outcome}</p>
+            <p className="mt-2 text-[1.0625rem] leading-relaxed lg:text-base lg:leading-[1.55] text-pretty">{file.line}</p>
 
-          <h3 className="mt-7 font-display text-2xl font-semibold lg:mt-6">At a glance</h3>
-          <dl className="mt-2 border-t border-brown/25">
-            {Object.entries(glance).map(([term, detail]) => (
-              <div key={term} className="grid grid-cols-[6.25rem_1fr] gap-x-3 border-b border-brown/15 py-2 leading-snug lg:py-1.5">
-                <dt className="text-muted-brown">{term}</dt>
-                <dd className="font-medium text-pretty">{detail}</dd>
-              </div>
-            ))}
-          </dl>
+            <h3 className="mt-7 font-display text-2xl font-semibold lg:mt-6">At a glance</h3>
+            <dl className="mt-2 border-t border-brown/25">
+              {Object.entries(glance).map(([term, detail]) => (
+                <div key={term} className="grid grid-cols-[6.25rem_1fr] gap-x-3 border-b border-brown/15 py-2 leading-snug lg:py-1.5">
+                  <dt className="text-muted-brown">{term}</dt>
+                  <dd className="font-medium text-pretty">{detail}</dd>
+                </div>
+              ))}
+            </dl>
 
-          <div className="mt-6 flex flex-wrap gap-3 lg:mt-5">
-            {file.demo && <Out href={file.demo} name="Live Demo" of={file.name} className="btn-primary" />}
-            {file.github && <Out href={file.github} name="GitHub" of={file.name} className={file.demo ? "" : "btn-primary"} />}
+            <div className="mt-6 flex flex-wrap gap-3 lg:mt-5">
+              {file.demo && <Out href={file.demo} name="Live Demo" of={file.name} className="btn-primary" />}
+              {file.github && <Out href={file.github} name="GitHub" of={file.name} className={file.demo ? "" : "btn-primary"} />}
+            </div>
+            {file.note && (
+              <p className="mt-6 min-h-8 flex-1 bg-[repeating-linear-gradient(transparent_0_calc(2rem-1px),--alpha(var(--color-brown)/16%)_0_2rem)] font-mono text-[0.8125rem] leading-8 text-muted-brown max-lg:hidden">
+                {file.note}
+              </p>
+            )}
           </div>
         </div>
       </div>
@@ -404,31 +435,33 @@ function OpenFolder({ file, away }: { file: CaseFile; away: boolean }) {
           aria-label={`${file.name} details`}
           className="px-5 pt-8 pb-10 lg:paper lg:sheet-shadow lg:absolute lg:inset-x-3.5 lg:top-[calc(7.33cqw+0.875rem)] lg:bottom-3.5 lg:left-2 lg:overflow-x-hidden lg:overflow-y-auto lg:bg-sheet lg:px-9 lg:pt-6 lg:pb-5"
         >
-          <h3 className="font-display text-2xl font-semibold">Problem</h3>
-          <p className="mt-2 text-[1.0625rem] leading-relaxed lg:text-base lg:leading-[1.55] text-pretty">{file.problem}</p>
+          <div data-ink>
+            <h3 className="font-display text-2xl font-semibold">Problem</h3>
+            <p className="mt-2 text-[1.0625rem] leading-relaxed lg:text-base lg:leading-[1.55] text-pretty">{file.problem}</p>
 
-          <h3 className="mt-7 font-display text-2xl font-semibold lg:mt-6">What Satyam built</h3>
-          {file.built.map((text) => (
-            <p key={text} className="mt-2 text-[1.0625rem] leading-relaxed lg:text-base lg:leading-[1.55] text-pretty">
-              {text}
-            </p>
-          ))}
-
-          <h3 className="mt-7 font-display text-2xl font-semibold lg:mt-6">Proof</h3>
-          <ul className="mt-2 list-[square] space-y-1.5 pl-5 text-[1.0625rem] leading-relaxed lg:text-base lg:leading-[1.55] marker:text-maroon">
-            {file.proof.map((text) => (
-              <li key={text}>{text}</li>
+            <h3 className="mt-7 font-display text-2xl font-semibold lg:mt-6">What Satyam built</h3>
+            {file.built.map((text) => (
+              <p key={text} className="mt-2 text-[1.0625rem] leading-relaxed lg:text-base lg:leading-[1.55] text-pretty">
+                {text}
+              </p>
             ))}
-          </ul>
 
-          <h3 className="mt-7 font-display text-2xl font-semibold lg:mt-6">Stack</h3>
-          <ul className="mt-3 flex flex-wrap gap-2">
-            {file.stack.map((name) => (
-              <li key={name} className="rounded-[2px] border border-brown/35 px-2 py-0.5 font-mono text-[0.8125rem]">
-                {name}
-              </li>
-            ))}
-          </ul>
+            <h3 className="mt-7 font-display text-2xl font-semibold lg:mt-6">Proof</h3>
+            <ul className="mt-2 list-[square] space-y-1.5 pl-5 text-[1.0625rem] leading-relaxed lg:text-base lg:leading-[1.55] marker:text-maroon">
+              {file.proof.map((text) => (
+                <li key={text}>{text}</li>
+              ))}
+            </ul>
+
+            <h3 className="mt-7 font-display text-2xl font-semibold lg:mt-6">Stack</h3>
+            <ul className="mt-3 flex flex-wrap gap-2">
+              {file.stack.map((name) => (
+                <li key={name} className="rounded-[2px] border border-brown/35 px-2 py-0.5 font-mono text-[0.8125rem]">
+                  {name}
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
       </div>
     </article>

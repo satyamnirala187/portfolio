@@ -132,7 +132,8 @@
 
 /* The open folder's box, shared by the pages, the controls above and below them, and Mr. Clock's seat. */
 dialog.file {
-  --top: 5.5rem;
+  --top: 7.5rem;
+  --edge: 0rem; /* how far below --top the edge is that he stands on */
   --bottom: calc(100dvh - 5rem - env(safe-area-inset-bottom));
   --side: 0.5rem;
 
@@ -142,6 +143,7 @@ dialog.file {
     --top: calc((100dvh - var(--height) - 13.5rem) / 2 + 8.25rem);
     --bottom: calc(var(--top) + var(--height));
     --side: calc((100vw - var(--width)) / 2);
+    --edge: calc(var(--width) * 0.0367); /* the tab's height */
   }
 }
 

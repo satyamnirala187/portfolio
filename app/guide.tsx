@@ -23,6 +23,7 @@ const GAP = 12; // between him and his note
 const EDGE = 8; // kept clear at the sides of the screen
 const HEADROOM = 8; // between the header and him when his seat has to leave
 const LEGS = 0.21; // how much of his height is legs: he sinks by this much to sit down
+const HANG = 1.3; // toes down, his legs reach further than when he stands on them
 const arrows: Record<string, [number, number]> = { ArrowLeft: [-24, 0], ArrowRight: [24, 0], ArrowUp: [0, -24], ArrowDown: [0, 24] };
 
 const mix = (from: number, to: number, amount: number) => from + (to - from) * amount;
@@ -163,7 +164,7 @@ export function Guide() {
           if (held.joined > 0.999) held = undefined;
           else {
             x = mix(held.x, x, held.joined);
-            y = mix(held.y, y, held.joined) - 40 * Math.sin(Math.PI * held.joined);
+            y = mix(held.y, y, held.joined) - (away ? 0 : 40) * Math.sin(Math.PI * held.joined); // not up into the header on his way to a folder
             free = true;
           }
         }
@@ -222,9 +223,11 @@ export function Guide() {
           opacity: 1 - 0.65 * air.up - 0.15 * air.bob * air.afloat,
           scale: 1 + 0.35 * air.up,
         });
-        legs.forEach((leg, i) =>
-          gsap.set(leg, { rotation: -0.8 * rotation, scaleY: 1 - 0.09 * seat * (i ? air.bob : 1 - air.bob), scaleX: i ? -1 : 1 }),
-        );
+        legs.forEach((leg, i) => {
+          const swing = i ? air.bob : 1 - air.bob;
+          const out = seat * (3 + 5 * swing) * (i ? -1 : 1);
+          gsap.set(leg, { rotation: out - 0.8 * rotation, scaleY: 1 + seat * (HANG - 1 - 0.1 * swing), scaleX: i ? -1 : 1 });
+        });
       };
       const rise = gsap.quickTo(air, "up", { duration: 0.35, ease: "power2.out" });
       const tilt = gsap.quickTo(air, "tilt", { duration: 0.7, ease: "power2.out" });
@@ -252,7 +255,7 @@ export function Guide() {
 
       const takeOff = () => {
         flying = true;
-        stand(false);
+        stand(!!visit); // on a folder he is at work, everywhere else he sits
         perform()
           .to(arm, { rotation: -24, duration: 0.5, ease: "sine.inOut" })
           .to(body, { rotation: 0, scaleX: 1, scaleY: 1, duration: 0.4, ease: "sine.inOut" }, 0);
@@ -401,7 +404,7 @@ export function Guide() {
         gsap.killTweensOf(held);
         if (still) {
           held = undefined;
-          stand(false);
+          stand(!!visit);
           place();
           return settle();
         }
@@ -452,7 +455,9 @@ export function Guide() {
         home.append(clock);
         loose = undefined;
         place();
-        if (still) settle();
+        if (!still) return;
+        stand(false);
+        settle();
       };
 
       const leap = (e: MouseEvent) => {

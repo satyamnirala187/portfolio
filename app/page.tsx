@@ -140,7 +140,7 @@ export default function Home() {
                     <button
                       type="button"
                       data-clock-handle
-                      aria-label="Mr. Clock, your guide. Press Enter and he stands up. Move him with the arrow keys or drag him anywhere, then press Enter to send him back."
+                      aria-label="Mr. Clock, your guide. Press Enter and he stands up or sits down. Move him with the arrow keys or drag him anywhere, then press Enter to send him back."
                       className="pointer-events-auto relative block w-full origin-[55%_98%] cursor-grab touch-none select-none [-webkit-touch-callout:none] active:cursor-grabbing"
                     >
                       {/* His legs hang from the seat, or stand on it. The body and the waving arm lean on their own. */}
@@ -154,7 +154,7 @@ export default function Home() {
                           sizes="18rem"
                           loading="eager"
                           draggable={false}
-                          className="absolute inset-0 origin-[23.2%_47.2%]"
+                          className="pointer-events-none absolute inset-0 origin-[23.2%_47.2%]"
                         />
                         <Image src={clockBody} alt="" sizes="18rem" loading="eager" draggable={false} className="relative" />
                       </span>

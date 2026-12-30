@@ -15,6 +15,7 @@ export type CaseFile = {
   built: string[];
   proof: string[];
   stack: string[];
+  note?: string; // typed at the foot of a short left page. It repeats a fact from this file, never a new claim.
   demo?: string;
   github?: string;
 };
@@ -69,6 +70,7 @@ export const files: CaseFile[] = [
       "It was built for one user first, so there is no public sign-up yet.",
     ],
     stack: ["Next.js", "TypeScript", "Tailwind CSS", "shadcn/ui", "PostgreSQL", "Better Auth", "Gemini", "Groq", "Vercel"],
+    note: "File note: every post waits for approval.",
     demo: "https://soundlikeme.vercel.app",
   },
   {
@@ -81,7 +83,7 @@ export const files: CaseFile[] = [
     line: "Delivery route planning for field teams.",
     says: "RouteWise. Routes, riders, status — filed.",
     result: "Phone-tested on Android, December 2026",
-    status: "Built. Not in production use.",
+    status: "Deployed for synthetic-data testing. Not in real production use yet.",
     builtWith: "React, FastAPI and PostgreSQL",
     problem: "Daily delivery rounds need a clear route for each rider and a status for every stop.",
     built: [
@@ -91,9 +93,9 @@ export const files: CaseFile[] = [
     proof: [
       "The phone test used made-up orders, not real customers.",
       "The source code is public on GitHub.",
-      "It is not deployed yet, so there is no demo link.",
     ],
     stack: ["React", "TypeScript", "Tailwind CSS", "Vite", "FastAPI", "PostgreSQL"],
+    note: "File note: made-up test orders, no real customers.",
     github: "https://github.com/satyamnirala187/RouteWise",
   },
 ];
