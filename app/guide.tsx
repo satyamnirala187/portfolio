@@ -32,6 +32,10 @@ const find = (part: string) => document.querySelector<HTMLElement>(part)!;
 
 type Point = { x: number; y: number };
 
+// x and y are the seat's place on the page. He leaves it at the scroll position `at`, and arrives at `land`.
+// A seat in a sticky part of its section stays still on the screen for the `held` pixels after `stuck`.
+type Stop = Point & { at: number; land: number; link: number; stuck: number; held: number; perch: HTMLElement };
+
 type Visit = { seat: HTMLElement; line: string; hit: number };
 
 // Mr. Clock sits on the top edge of every section, in its empty [data-perch], and rides along with the page. When his seat
@@ -61,8 +65,7 @@ export function Guide() {
       const home = clock.parentElement!;
 
       let trigger: ScrollTrigger | undefined;
-      // x and y are the seat's place on the page. He leaves it at the scroll position `at`, and arrives at `land`.
-      let stops: (Point & { at: number; land: number; link: number; perch: HTMLElement })[] = [];
+      let stops: Stop[] = [];
       let screen = { width: 0, height: 0, top: 0 };
       let at: Point = { x: 0, y: 0 }; // where he is on the screen now
       let near = 0; // the closest seat
@@ -89,19 +92,29 @@ export function Guide() {
         gsap.utils.toArray<HTMLElement>("#page [data-perch]").forEach((perch) => {
           const box = perch.getBoundingClientRect();
           if (!box.width) return; // only used on the other screen size
-          const y = box.y + window.scrollY;
+          const section = perch.closest("section")!;
+          const top = section.getBoundingClientRect().top + window.scrollY;
+          // a sticky part is the first thing in its section, so that is where it is before it sticks
+          let part = perch.parentElement!;
+          while (part !== section && getComputedStyle(part).position !== "sticky") part = part.parentElement!;
+          const sticky = part !== section;
+          const held = sticky ? section.offsetHeight - part.offsetHeight : 0;
+          const stuck = sticky ? top - parseFloat(getComputedStyle(part).top) : 0;
+          const y = sticky ? top + box.y - part.getBoundingClientRect().y : box.y + window.scrollY;
           const last = stops.at(-1);
           const before = last?.at ?? -1;
-          const at = Math.max(before + 1, Math.min(max, y - screen.top - HEADROOM));
-          const ride = Math.min(screen.height * 0.45, (at - before) * 0.55);
+          const met = Math.max(before + 1, Math.min(max, y - screen.top - HEADROOM)); // his seat would reach the header here
+          const there = sticky ? Math.min(met, stuck) : met;
+          const ride = Math.min(screen.height * 0.45, (there - before) * 0.55);
           // no flight is a dash: a long way down lands later, and a long way sideways sets off sooner
-          const land = last ? Math.min(at, Math.max(at - ride, before + (y - last.y) / 2)) : at - ride;
-          if (last) last.at = clamp(Math.max(0, last.land), last.at, land - 1.2 * Math.abs(box.x - last.x));
-          const top = perch.closest("section")!.getBoundingClientRect().top + window.scrollY;
-          stops.push({ x: box.x, y, at, land, link: clamp(0, max, top - padding), perch });
+          const land = last ? Math.min(there, Math.max(there - ride, before + (y - last.y - last.held) / 2)) : there - ride;
+          if (last) last.at = clamp(Math.max(0, last.land, last.stuck + last.held), last.at, land - 1.2 * Math.abs(box.x - last.x));
+          stops.push({ x: box.x, y, at: Math.min(max, met + held), land, link: clamp(0, max, top - padding), stuck, held, perch });
         });
         if (held) Object.assign(held, inside(held));
       };
+
+      const carried = ({ stuck, held }: Stop, scroll: number) => clamp(0, held, scroll - stuck);
 
       // Where he is on the screen at a scroll position. On his way he starts and ends at the page's own speed, so he
       // lifts off one seat and settles on the next without a jolt.
@@ -110,7 +123,15 @@ export function Guide() {
         const [a, b] = [stops[i], stops[i + 1] ?? stops[i]];
         let p = a === b ? 0 : clamp(0, 1, (scroll - a.at) / (b.land - a.at));
         if (still) p = p > 0.3 ? 1 : 0;
-        return { x: mix(a.x, b.x, smooth(p)), y: mix(a.y, b.y, smooth(p)) - scroll, near: p < 0.5 ? i : i + 1, seated: p === 0 || p === 1 };
+        const near = p < 0.5 ? i : i + 1;
+        const ride = carried(stops[near], scroll);
+        return {
+          x: mix(a.x, b.x, smooth(p)),
+          y: mix(a.y + carried(a, scroll), b.y + carried(b, scroll), smooth(p)) - scroll,
+          near,
+          seated: p === 0 || p === 1,
+          stuck: ride > 0 && ride < stops[near].held,
+        };
       };
 
       const inside = ({ x, y }: Point) => ({
@@ -121,11 +142,11 @@ export function Guide() {
       const place = () => {
         const scroll = trigger!.progress * trigger!.end;
         const velocity = trigger!.getVelocity();
-        const on = visit ? { ...visit.seat.getBoundingClientRect().toJSON(), near, seated: true } : curve(scroll);
+        const on = visit ? { ...visit.seat.getBoundingClientRect().toJSON(), near, seated: true, stuck: true } : curve(scroll);
         const away = clock.parentElement !== home;
-        // Sitting, he belongs to the page, and on his way to the screen. Phones scroll ahead of scripts, so whichever
-        // he is attached to is the one he cannot shake against.
-        let [x, y, free] = [on.x, on.y, away || (!still && !on.seated)];
+        // Sitting, he belongs to the page, and on his way or on a sticky seat to the screen. Phones scroll ahead of
+        // scripts, so whichever he is attached to is the one he cannot shake against.
+        let [x, y, free] = [on.x, on.y, away || (!still && (!on.seated || on.stuck))];
         near = on.near;
 
         if (jump) {

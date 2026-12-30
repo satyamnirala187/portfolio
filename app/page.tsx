@@ -9,6 +9,7 @@ import { Note } from "./note";
 import { Opening } from "./opening";
 import { Perch, Roof } from "./perch";
 import { SoundToggle } from "./sound-toggle";
+import { Timeline } from "./timeline";
 
 // id, heading, Mr. Clock's line, and how far across the section's top edge he sits on a phone and on desktop.
 // On phones that is far right, so his note fits beside him and not on the heading.
@@ -181,17 +182,21 @@ export default function Home() {
             </div>
           </section>
 
-          {/* shortcut: every section but Case Files is a heading only, each gets its real content in a later prompt */}
-          {sections.map(([id, title, says, phone, desk]) => (
-            <section key={id} id={id} className="min-h-[75svh] pt-24 lg:pt-34">
-              <Roof id={id} says={says} phone={phone} desk={desk} />
-              {id === "case-files" ? (
-                <CaseFiles />
-              ) : (
-                <h2 className="pt-7 font-display text-4xl font-semibold tracking-[-0.02em] lg:text-5xl">{title}</h2>
-              )}
-            </section>
-          ))}
+          {/* shortcut: the last three sections are a heading only, each gets its real content in a later prompt */}
+          {sections.map(([id, title, says, phone, desk]) => {
+            const roof = <Roof id={id} says={says} phone={phone} desk={desk} />;
+            if (id === "timeline") return <Timeline key={id} roof={roof} />;
+            return (
+              <section key={id} id={id} className="min-h-[75svh] pt-24 lg:pt-34">
+                {roof}
+                {id === "case-files" ? (
+                  <CaseFiles />
+                ) : (
+                  <h2 className="pt-7 font-display text-4xl font-semibold tracking-[-0.02em] lg:text-5xl">{title}</h2>
+                )}
+              </section>
+            );
+          })}
         </main>
       </div>
     </>

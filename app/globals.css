@@ -14,6 +14,19 @@
   --color-sage: #7A8B6F; /* tiny accent only, never body text */
 }
 
+/* The timeline is held in place and pulled sideways only where a screen has the room, scripts run and motion is welcome.
+   timeline.tsx asks the same question. Everywhere else it is a list, and only Mr. Clock's ledge above it stays put. */
+@custom-variant strip {
+  @media (height >= 30rem) and (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+    @slot;
+  }
+}
+@custom-variant rail {
+  @media (width >= 64rem) and (height >= 40rem) and (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+    @slot;
+  }
+}
+
 @theme inline {
   --font-display: var(--font-fraunces), Georgia, serif;
   --font-sans: var(--font-instrument-sans), system-ui, sans-serif;
@@ -121,6 +134,39 @@
     0 0 0 0.5px --alpha(var(--color-brown) / 40%),
     0 1px 1px --alpha(var(--color-brown) / 22%),
     0 6px 9px --alpha(var(--color-brown) / 12%);
+}
+
+/* A manila shipping tag: the two corners beside its hole are cut off. */
+@utility tag {
+  --cut: 1.375rem;
+  clip-path: polygon(var(--cut) 0, 100% 0, 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)), 0 var(--cut));
+
+  @variant rail {
+    --cut: 2rem;
+    clip-path: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%, 0 var(--cut));
+  }
+}
+
+/* Twisted red filing cord, with a brown tip at the end that is pulled along. */
+@utility cord {
+  background: repeating-linear-gradient(145deg, var(--color-maroon) 0 3px, color-mix(in oklab, var(--color-maroon) 72%, var(--color-brown)) 3px 4.5px);
+  border-radius: 2px;
+
+  &::after {
+    content: "";
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    height: 1rem;
+    background-color: var(--color-brown);
+    border-radius: 2px;
+
+    @variant rail {
+      width: 1rem;
+      height: 100%;
+    }
+  }
 }
 
 @utility sheet-shadow {

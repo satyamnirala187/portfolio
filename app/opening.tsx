@@ -98,7 +98,7 @@ export function Opening() {
           [],
           LANDING,
         )
-        .from("[data-stamp]", { scale: 1.7, autoAlpha: 0, duration: 0.16, ease: "power3.in" }, LANDING);
+        .from("#home [data-stamp]", { scale: 1.7, autoAlpha: 0, duration: 0.16, ease: "power3.in" }, LANDING);
 
       // A page opened in a background tab waits there, so the opening is seen rather than skipped.
       const holdWhenHidden = () => {

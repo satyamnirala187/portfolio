@@ -469,7 +469,7 @@ function OpenFolder({ file, away }: { file: CaseFile; away: boolean }) {
   );
 }
 
-function Stamp({ className, children }: { className: string; children: string }) {
+export function Stamp({ className, children }: { className: string; children: string }) {
   return (
     <p data-stamp className={`stamp ink border-[5px] px-2.5 leading-tight tracking-[0.08em] ${className}`}>
       {children}
