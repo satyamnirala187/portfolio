@@ -21,6 +21,7 @@ export function CaseFiles() {
   const lenis = useLenis();
   const [current, setCurrent] = useState(0);
   const shown = useRef(0); // the same as `current`, but right even between two fast key presses
+  const clicked = useRef(0); // the folder that was opened, which gets the focus back
   const list = useRef<HTMLUListElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const flight = useRef<gsap.core.Timeline>(null);
@@ -138,9 +139,10 @@ export function CaseFiles() {
   };
 
   const open = (index: number) => {
+    clicked.current = index;
     lenis?.stop();
     dialog.current!.showModal();
-    part("button[data-controls]").focus();
+    part("[data-close]").focus();
     const timeline = fly(index); // before show(), which hides the card
     show(index, HIT);
     if (isStill()) timeline.progress(1);
@@ -187,10 +189,9 @@ export function CaseFiles() {
     for (const { current } of [flight, slide, hit]) current?.progress(1).kill();
     flight.current = null;
     part("[data-cover]").replaceChildren();
-    gsap.set(panels(), { clearProps: "all" });
-    cards().forEach((card) => (card.style.visibility = ""));
+    gsap.set([...panels(), ...cards()], { clearProps: "all" }); // the cards too, or GSAP's leftovers switch off their hover lift
     lenis?.start();
-    cards()[shown.current].querySelector("button")!.focus({ preventScroll: true });
+    cards()[clicked.current].querySelector("button")!.focus({ preventScroll: true });
     ScrollTrigger.update();
   };
 
@@ -285,7 +286,7 @@ export function CaseFiles() {
         <div data-cover inert aria-hidden className="pointer-events-none absolute top-0 left-0 *:backface-hidden" />
 
         {/* The page's own sound button is out of reach behind the folder. On desktop this one lies exactly over it. */}
-        <div className="pointer-events-none absolute inset-x-0 top-0 mx-auto flex max-w-[90rem] justify-end pt-2.5 pr-18 lg:items-center lg:gap-x-6 lg:pt-1 lg:pr-10">
+        <div className="pointer-events-none absolute inset-x-0 top-0 mx-auto flex max-w-[90rem] justify-end pt-2.5 pr-2 lg:items-center lg:gap-x-6 lg:pt-1 lg:pr-10">
           <div
             data-sound
             className="pointer-events-auto max-lg:[&>button]:decoration-maroon lg:paper lg:sheet-shadow lg:-mx-2.5 lg:bg-sheet lg:px-2.5"
@@ -298,23 +299,26 @@ export function CaseFiles() {
         </div>
 
         <div className="absolute inset-x-(--side) top-(--top)">
-          <Perch id="folder" className="absolute right-15 bottom-[calc(100%-var(--edge))] lg:right-[33%]" />
+          <Perch id="folder" className="absolute right-16 bottom-[calc(100%-var(--edge))] sm:right-22 lg:right-[33%]" />
+        </div>
+        {/* beside the tab the folder is see-through, so a click there is a click outside it */}
+        <div onClick={close} className="absolute top-(--top) right-(--side) left-[calc(50%-var(--width)/3)] h-(--edge)" />
+
+        {/* On desktop these stick out of the folder like tabs. On phones the sheet keeps its margins clear for them. */}
+        <div data-controls className="pointer-events-none absolute inset-x-(--side) top-(--top) h-[calc(var(--bottom)-var(--top))] *:pointer-events-auto">
           <button
             type="button"
-            data-controls
+            data-close
+            aria-label="Close folder"
             onClick={close}
-            className="btn absolute right-0 bottom-full gap-2 max-lg:mr-1 max-lg:mb-16 max-lg:size-12 max-lg:px-0 lg:mb-1"
+            className="btn absolute top-1 right-0.5 size-9 min-h-0 px-0 after:absolute after:-inset-1 lg:top-(--edge) lg:right-0 lg:size-11 lg:-translate-y-full"
           >
             <svg viewBox="0 0 16 16" fill="none" strokeWidth="1.8" strokeLinecap="round" aria-hidden className="size-4 stroke-current">
               <path d="M3 3l10 10M13 3L3 13" />
             </svg>
-            <span className="max-lg:sr-only">Close folder</span>
           </button>
-        </div>
-
-        <div data-controls className="absolute inset-x-(--side) top-(--bottom) flex items-stretch justify-between gap-2 pt-3 lg:pt-5">
-          <Turn label="Previous" name={files[around(current - 1)].name} onClick={() => turn(-1)} />
-          <Turn label="Next" name={files[around(current + 1)].name} onClick={() => turn(1)} />
+          <Arrow label="Previous" name={files[around(current - 1)].name} onClick={() => turn(-1)} />
+          <Arrow label="Next" name={files[around(current + 1)].name} onClick={() => turn(1)} />
         </div>
         <p aria-live="polite" className="sr-only">
           {files[current].name} folder
@@ -333,7 +337,7 @@ function Cover({ file, tab, onOpen }: { file: CaseFile; tab: number; onOpen: () 
       <div className="lg:hidden">
         <Folder tab={tab % 2} name={file.name} />
       </div>
-      <div data-ink className="relative px-[6%] pt-[12%] pb-[7%] sm:max-lg:grid sm:max-lg:grid-cols-2 sm:max-lg:gap-x-8 sm:max-lg:pt-[10%]">
+      <div data-ink className="relative px-[6%] pt-[12%] pb-[10%] sm:max-lg:grid sm:max-lg:grid-cols-2 sm:max-lg:gap-x-8 sm:max-lg:pt-[10%]">
         <div className="relative self-start">
           {/* an album mount, waiting for its photo */}
           <div className="paper sheet-shadow aspect-[16/9.4] bg-sheet p-[4.5%]">
@@ -360,12 +364,9 @@ function Cover({ file, tab, onOpen }: { file: CaseFile; tab: number; onOpen: () 
           </p>
           <p className="mt-3 text-lg leading-snug font-bold text-pretty">{file.outcome}</p>
           <p className="mt-1.5 leading-snug text-pretty">{file.line}</p>
-          {/* the whole folder opens it */}
-          <button type="button" onClick={onOpen} className="btn mt-4 after:absolute after:inset-0">
-            Open Folder<span className="sr-only">: {file.name}</span>
-          </button>
         </div>
       </div>
+      <button type="button" aria-label={`Open the ${file.name} folder`} onClick={onOpen} className="absolute inset-0 cursor-pointer rounded-[4px]" />
     </article>
   );
 }
@@ -387,11 +388,11 @@ function OpenFolder({ file, away }: { file: CaseFile; away: boolean }) {
         </div>
         <div
           data-page
-          className="px-5 pt-7 lg:paper lg:sheet-shadow lg:absolute lg:inset-x-3.5 lg:top-[calc(7.33cqw+0.875rem)] lg:right-2 lg:bottom-3.5 lg:overflow-x-hidden lg:overflow-y-auto lg:bg-sheet lg:px-9 lg:pt-6 lg:pb-5"
+          className="px-10 pt-7 lg:paper lg:sheet-shadow lg:absolute lg:inset-x-3.5 lg:top-[calc(7.33cqw+0.875rem)] lg:right-2 lg:bottom-3.5 lg:overflow-x-hidden lg:overflow-y-auto lg:bg-sheet lg:px-9 lg:pt-6 lg:pb-5"
         >
           <div data-ink className="lg:flex lg:min-h-full lg:flex-col">
             <div className="relative">
-              <h2 id={`file-${file.id}`} className="font-display text-[clamp(2.25rem,10.5vw,3rem)] leading-none font-semibold tracking-[-0.025em] lg:text-[clamp(2.25rem,3.6vw,3.25rem)]">
+              <h2 id={`file-${file.id}`} className="font-display text-[clamp(2rem,10.5vw,3rem)] leading-none font-semibold tracking-[-0.025em] lg:text-[clamp(2.25rem,3.6vw,3.25rem)]">
                 {file.name}
               </h2>
               <p className="mt-2.5 font-mono text-[0.8125rem] text-muted-brown">
@@ -405,7 +406,7 @@ function OpenFolder({ file, away }: { file: CaseFile; away: boolean }) {
             <h3 className="mt-7 font-display text-2xl font-semibold lg:mt-6">At a glance</h3>
             <dl className="mt-2 border-t border-brown/25">
               {Object.entries(glance).map(([term, detail]) => (
-                <div key={term} className="grid grid-cols-[6.25rem_1fr] gap-x-3 border-b border-brown/15 py-2 leading-snug lg:py-1.5">
+                <div key={term} className="grid grid-cols-[5.25rem_1fr] gap-x-3 border-b border-brown/15 py-2 leading-snug lg:py-1.5 @[24rem]:grid-cols-[6.25rem_1fr]">
                   <dt className="text-muted-brown">{term}</dt>
                   <dd className="font-medium text-pretty">{detail}</dd>
                 </div>
@@ -433,7 +434,7 @@ function OpenFolder({ file, away }: { file: CaseFile; away: boolean }) {
           tabIndex={0} // it scrolls and has nothing else in it to reach with the keyboard
           role="region"
           aria-label={`${file.name} details`}
-          className="px-5 pt-8 pb-10 lg:paper lg:sheet-shadow lg:absolute lg:inset-x-3.5 lg:top-[calc(7.33cqw+0.875rem)] lg:bottom-3.5 lg:left-2 lg:overflow-x-hidden lg:overflow-y-auto lg:bg-sheet lg:px-9 lg:pt-6 lg:pb-5"
+          className="px-10 pt-8 pb-10 lg:paper lg:sheet-shadow lg:absolute lg:inset-x-3.5 lg:top-[calc(7.33cqw+0.875rem)] lg:bottom-3.5 lg:left-2 lg:overflow-x-hidden lg:overflow-y-auto lg:bg-sheet lg:px-9 lg:pt-6 lg:pb-5"
         >
           <div data-ink>
             <h3 className="font-display text-2xl font-semibold">Problem</h3>
@@ -485,17 +486,18 @@ function Out({ href, name, of, className }: { href: string; name: string; of: st
   );
 }
 
-function Turn({ label, name, onClick }: { label: "Previous" | "Next"; name: string; onClick: () => void }) {
+function Arrow({ label, name, onClick }: { label: "Previous" | "Next"; name: string; onClick: () => void }) {
   const back = label === "Previous";
   return (
-    <button type="button" onClick={onClick} className={`btn min-h-14 max-w-48 min-w-0 flex-1 flex-col gap-0.5 px-2 ${back ? "items-start sm:pl-3.5" : "items-end sm:pr-3.5"}`}>
-      <span className={`flex items-center gap-1.5 text-[0.8125rem] leading-none font-medium text-muted-brown ${back ? "" : "flex-row-reverse"}`}>
-        <svg viewBox="0 0 16 10" fill="none" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden className={`w-4 stroke-current ${back ? "" : "rotate-180"}`}>
-          <path d="M5 1L1 5l4 4M1.5 5H15" />
-        </svg>
-        {label}
-      </span>
-      <span className="font-display text-base leading-tight max-[359px]:text-[0.8125rem] sm:text-lg">{name}</span>
+    <button
+      type="button"
+      aria-label={`${label} folder, ${name}`}
+      onClick={onClick}
+      className={`btn absolute top-[calc(50%+var(--edge)/2)] h-14 min-h-0 w-10 -translate-y-1/2 px-0 after:absolute after:-inset-x-0.5 after:-inset-y-1 lg:h-16 lg:w-11 ${back ? "-left-1.5 lg:right-full lg:left-auto" : "-right-1.5 lg:right-auto lg:left-full"}`}
+    >
+      <svg viewBox="0 0 16 10" fill="none" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden className={`w-5 stroke-current ${back ? "" : "rotate-180"}`}>
+        <path d="M5 1L1 5l4 4M1.5 5H15" />
+      </svg>
     </button>
   );
 }

@@ -130,17 +130,17 @@
     0 7px 14px --alpha(var(--color-brown) / 13%);
 }
 
-/* The open folder's box, shared by the pages, the controls above and below them, and Mr. Clock's seat. */
+/* The open folder's box, shared by the pages, the controls on its edges, and Mr. Clock's seat. */
 dialog.file {
-  --top: 7.5rem;
+  --top: 6rem;
   --edge: 0rem; /* how far below --top the edge is that he stands on */
-  --bottom: calc(100dvh - 5rem - env(safe-area-inset-bottom));
+  --bottom: calc(100dvh - 0.5rem - env(safe-area-inset-bottom));
   --side: 0.5rem;
 
   @media (width >= 64rem) {
-    --height: min(100dvh - 13.5rem, 43rem);
+    --height: min(100dvh - 9.75rem, 43rem);
     --width: min(100vw - 6rem, 70rem, var(--height) * 2.1);
-    --top: calc((100dvh - var(--height) - 13.5rem) / 2 + 8.25rem);
+    --top: calc((100dvh - var(--height) - 9.75rem) / 2 + 8.25rem);
     --bottom: calc(var(--top) + var(--height));
     --side: calc((100vw - var(--width)) / 2);
     --edge: calc(var(--width) * 0.0367); /* the tab's height */

@@ -300,7 +300,7 @@ export function Guide() {
         const { offsetWidth: w, offsetHeight: h, offsetLeft, offsetTop } = note;
         const [cw, ch] = [clock.offsetWidth, clock.offsetHeight];
         const top = (visit ? 0 : screen.top) + EDGE;
-        const right = !visit && at.x + cw + GAP + w <= screen.width - EDGE; // in an open folder the Close button is there
+        const right = !visit && at.x + cw + GAP + w <= screen.width - EDGE; // in an open folder the × is there
         const left = at.x - GAP - w >= EDGE;
         const floor = Math.max(screen.height - EDGE, at.y + ch); // he can start below the fold on a short phone
         const above = at.y - 2 * GAP - h >= top; // twice the gap, because he floats upwards
