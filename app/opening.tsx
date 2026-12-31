@@ -31,12 +31,14 @@ export function Opening() {
       clearTimeout(Number(html.dataset.opening));
 
       const page = document.getElementById("page")!;
+      // what is on the page, but not <main> itself, or for a screen reader the page has no main part while this plays
+      const lock = (inert: boolean) => page.querySelectorAll<HTMLElement>(":scope > :not(main), main > *").forEach((part) => (part.inert = inert));
       const release = () => {
-        page.inert = false;
+        lock(false);
         lenis.start();
         gsap.ticker.lagSmoothing(0); // as smooth-scroll.tsx has it
       };
-      page.inert = true;
+      lock(true);
       lenis.stop();
       gsap.ticker.lagSmoothing(40, 17); // after a late frame the scene goes on where it was, instead of skipping ahead
 
