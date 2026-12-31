@@ -18,7 +18,6 @@ const forms = [
     line: "A WhatsApp agent that answers and takes requests.",
     who: "Businesses whose customers write on WhatsApp",
     includes: ["Answers messages", "Takes requests", "Works inside WhatsApp"],
-    past: true,
   },
   {
     name: "Maintenance",
@@ -143,7 +142,7 @@ function Slip({ no, name, line, who, includes, past, approved }: (typeof forms)[
               <dt>Past work</dt>
               <dd>
                 <a href="#case-files" className="-my-2.5 inline-block py-2.5 font-semibold underline decoration-maroon decoration-2 underline-offset-4 hover:text-maroon">
-                  Case Files
+                  Three web apps in Case Files
                 </a>
               </dd>
             </div>

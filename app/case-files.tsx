@@ -305,7 +305,13 @@ export function CaseFiles() {
 
       <ul ref={list} className="relative z-2 mx-auto mt-10 grid max-w-[44rem] gap-y-14 pb-16 lg:mt-9 lg:max-w-none lg:grid-cols-3 lg:gap-x-7 lg:pb-20 xl:gap-x-10">
         {files.map((file, i) => (
-          <li key={file.id} className="@container relative">
+          <li
+            key={file.id}
+            // The browser scrolls to where the folder is before the scroll deals it into its place, so Tab has to look once more.
+            // One too tall for the room under the header (7rem with both margins) shows its top.
+            onKeyUp={(e) => e.key === "Tab" && e.currentTarget.scrollIntoView({ block: e.currentTarget.offsetHeight > innerHeight - 112 ? "start" : "nearest" })}
+            className="@container relative scroll-my-3"
+          >
             {/* Mr. Clock sits on the edge of these on the way down: of both where the folders are stacked, of the last one on desktop */}
             {i > 0 && (
               <Perch
