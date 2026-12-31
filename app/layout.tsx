@@ -23,11 +23,13 @@ const plexMono = IBM_Plex_Mono({
 const title = "Satyam Nirala — Product-minded builder";
 const description = "I design and build websites, AI agents and business tools. Case files: DataPilot, SoundLikeMe and RouteWise.";
 
-// No metadataBase: on Vercel the address of the social image comes from the project's own production domain.
+// The site's one address. It is also written in robots.txt and sitemap.xml.
 export const metadata: Metadata = {
+  metadataBase: new URL("https://satyamnirala.tech"),
+  alternates: { canonical: "/" },
   title,
   description,
-  openGraph: { title, description, siteName: "Satyam Nirala", type: "website", locale: "en" },
+  openGraph: { title, description, url: "/", siteName: "Satyam Nirala", type: "website", locale: "en" },
   twitter: { card: "summary_large_image" },
 };
 
