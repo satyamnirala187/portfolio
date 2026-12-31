@@ -85,7 +85,7 @@ export default function Home() {
                 <span className="whitespace-nowrap">Product-minded</span> builder.
               </h1>
               <p data-reveal className="mt-3 text-lg leading-snug text-balance sm:mt-4 text-muted-brown sm:text-xl lg:mt-10 lg:border-t lg:border-brown/20 lg:pt-8 lg:pr-8 lg:text-[1.375rem]">
-                I design and build AI-powered tools for real workflows.
+                I design and build AI tools, and put them online.
               </p>
               <div data-reveal className="mt-4 flex gap-3 sm:mt-6 lg:mt-10">
                 <a href="#case-files" className="btn btn-primary flex-1 px-3 sm:flex-none sm:px-6">

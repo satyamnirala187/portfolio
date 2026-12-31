@@ -1,3 +1,7 @@
+import type { StaticImageData } from "next/image";
+import datapilot from "@/assets/datapilot-screen.webp";
+import routewise from "@/assets/routewise-screen.webp";
+
 // The case files, in filing order. Every line here must be true and checkable: no invented results.
 export type CaseFile = {
   id: string;
@@ -14,6 +18,7 @@ export type CaseFile = {
   problem: string;
   built: string[];
   proof: string[];
+  screen?: { src: StaticImageData; alt: string; caption: string }; // a real one, cropped and never redrawn. Without it the mount stays empty
   stack: string[];
   note?: string; // typed at the foot of a short left page. It repeats a fact from this file, never a new claim.
   demo?: string;
@@ -28,10 +33,10 @@ export const files: CaseFile[] = [
     type: "Data analysis tool",
     year: 2026,
     outcome: "Version 1.0.0 is released, with a live demo.",
-    line: "Ask your data in plain English. Validated SQL. Charts and insights.",
+    line: "Ask a question in plain English. Get a chart, and the SQL behind it.",
     says: "DataPilot. Ask in English, get charts.",
-    result: "Version 1.0.0, released 19 October 2026",
-    status: "Shipped. The live demo needs a login.",
+    result: "First release, October 2026",
+    status: "Online. The demo needs a login.",
     builtWith: "React, FastAPI and PostgreSQL",
     problem: "Business users need answers without writing SQL.",
     built: [
@@ -39,10 +44,14 @@ export const files: CaseFile[] = [
       "Every answer is kept in History, can be saved as a report, and exports to PDF or PowerPoint.",
     ],
     proof: [
-      "The v1.0.0 release is public on GitHub.",
+      "The code and the v1.0.0 release are public on GitHub.",
       "The repo includes a benchmark of 25 business questions.",
-      "The demo uses a fictional store with synthetic data.",
     ],
+    screen: {
+      src: datapilot,
+      alt: "DataPilot answering “What is the profit for each product in the Electronics category?” with four summary cards and a bar chart of profit by product.",
+      caption: "The live app. The store and its numbers are made up.",
+    },
     stack: ["React", "Vite", "FastAPI", "PostgreSQL", "SQLGlot", "Gemini", "GroqCloud"],
     demo: "https://data-pilot-flax.vercel.app",
     github: "https://github.com/satyamnirala187/DataPilot",
@@ -53,24 +62,24 @@ export const files: CaseFile[] = [
     stamp: "Live",
     type: "Writing tool",
     year: 2026,
-    outcome: "Live, and feature-complete for solo use.",
+    outcome: "Live. Nothing is posted without approval.",
     line: "LinkedIn posts that sound like you wrote them.",
     says: "SoundLikeMe. Your voice, approved by you.",
-    result: "Deployed and feature-complete for one user",
-    status: "Live. The app opens on a sign-in page.",
+    result: "From a topic to an approved LinkedIn post",
+    status: "Online, for one user. Visitors see a sign-in page.",
     builtWith: "Next.js, TypeScript and PostgreSQL",
     problem: "It is hard to post consistently without sounding generic or auto-generated.",
     built: [
-      "Give it a topic and it drafts a caption in your voice, with an image. You preview and edit both.",
-      "Nothing is posted until you approve it. Then it goes out through the official LinkedIn API.",
+      "Give it a topic and the facts to use. It drafts a post, guided by your own writing. You edit the text and pick an image.",
+      "Once you approve it, it goes out through the official LinkedIn API.",
     ],
     proof: [
-      "The app is deployed at soundlikeme.vercel.app.",
-      "Every post needs approval first.",
-      "It was built for one user first, so there is no public sign-up yet.",
+      "The app is online at soundlikeme.vercel.app.",
+      "It was built for one user first, so there is no public sign-up.",
+      "The code is private, so there is no GitHub link.",
     ],
     stack: ["Next.js", "TypeScript", "Tailwind CSS", "shadcn/ui", "PostgreSQL", "Better Auth", "Gemini", "Groq", "Vercel"],
-    note: "File note: every post waits for approval.",
+    note: "File note: a real screen is still to be filed.",
     demo: "https://soundlikeme.vercel.app",
   },
   {
@@ -80,9 +89,9 @@ export const files: CaseFile[] = [
     type: "Delivery routing app",
     year: 2026,
     outcome: "Built, and tested on a real Android phone.",
-    line: "Delivery route planning for field teams.",
+    line: "Plans a delivery round and gives each rider a route.",
     says: "RouteWise. Routes, riders, status — filed.",
-    result: "Phone-tested on Android, December 2026",
+    result: "From an Excel order list to a route per rider",
     status: "Deployed for synthetic-data testing. Not in real production use yet.",
     builtWith: "React, FastAPI and PostgreSQL",
     problem: "Daily delivery rounds need a clear route for each rider and a status for every stop.",
@@ -91,9 +100,14 @@ export const files: CaseFile[] = [
       "Riders work from their phone: call, navigate, then mark the stop completed or postponed. A saved route opens without a connection, and status changes are sent once it is back.",
     ],
     proof: [
-      "The phone test used made-up orders, not real customers.",
-      "The source code is public on GitHub.",
+      "Phone test: 23 December 2026, with made-up orders.",
+      "The code and the test reports are public on GitHub.",
     ],
+    screen: {
+      src: routewise,
+      alt: "RouteWise plan for two riders, Asha and Bilal: road distance, riding time and numbered stops for each, all with synthetic parcels.",
+      caption: "Made-up test orders. Road data © OpenStreetMap contributors.",
+    },
     stack: ["React", "TypeScript", "Tailwind CSS", "Vite", "FastAPI", "PostgreSQL"],
     note: "File note: made-up test orders, no real customers.",
     github: "https://github.com/satyamnirala187/RouteWise",

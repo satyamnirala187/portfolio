@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useLenis } from "lenis/react";
@@ -410,23 +411,9 @@ function Cover({ file, tab, onOpen }: { file: CaseFile; tab: number; onOpen: () 
       </div>
       <div data-ink className="relative px-[6%] pt-[12%] pb-[10%] sm:max-lg:grid sm:max-lg:grid-cols-2 sm:max-lg:gap-x-8 sm:max-lg:pt-[10%]">
         <div className="relative self-start">
-          {/* an album mount, waiting for its photo */}
-          <div className="paper sheet-shadow aspect-[16/9.4] bg-sheet p-[4.5%]">
-            <div className="relative flex h-full items-center justify-center border border-brown/20 bg-manila/35 shadow-[inset_0_1px_4px_--alpha(var(--color-brown)/14%)]">
-              {["-top-1 -left-1", "-top-1 -right-1 rotate-90", "-right-1 -bottom-1 rotate-180", "-bottom-1 -left-1 -rotate-90"].map((corner) => (
-                <svg key={corner} viewBox="0 0 28 28" aria-hidden className={`absolute size-7 ${corner}`}>
-                  <path d="M0 0H28L0 28Z" className="fill-[color-mix(in_oklab,var(--color-manila)_62%,var(--color-brown))]" />
-                  <path d="M3 21L21 3" fill="none" className="stroke-cream/45" />
-                </svg>
-              ))}
-              <p className="paper sheet-shadow relative -mt-4 -rotate-[1.2deg] bg-sheet px-3 pt-2.5 pb-1.5 text-center font-mono text-[0.8125rem] leading-snug text-muted-brown">
-                <span className="absolute -top-1.5 left-1/2 h-3 w-10 -translate-x-1/2 rotate-2 bg-manila/85" />
-                Real screenshot <span className="block">to be filed</span>
-              </p>
-            </div>
-          </div>
+          <Mount screen={file.screen} />
           {/* struck across the edge of the mount, the way a stamp ties a photo to its page */}
-          <Stamp className="absolute right-[11%] -bottom-4 -rotate-[6deg] lg:-bottom-5 text-[1.625rem]">{file.stamp}</Stamp>
+          <Stamp className="absolute right-[11%] -bottom-6 -rotate-[6deg] lg:-bottom-7 text-[1.625rem]">{file.stamp}</Stamp>
         </div>
         <div className="max-sm:mt-10 lg:mt-7">
           <h3 className="font-display text-[2rem] leading-none font-semibold tracking-[-0.02em]">{file.name}</h3>
@@ -439,6 +426,30 @@ function Cover({ file, tab, onOpen }: { file: CaseFile; tab: number; onOpen: () 
       </div>
       <button type="button" aria-label={`Open the ${file.name} folder`} onClick={onOpen} className="absolute inset-0 cursor-pointer rounded-[4px]" />
     </article>
+  );
+}
+
+// An album mount with a real screen in it, or still waiting for one.
+function Mount({ screen }: { screen: CaseFile["screen"] }) {
+  return (
+    <div className="paper sheet-shadow aspect-[16/9.4] bg-sheet p-[4.5%]">
+      <div className="relative flex h-full items-center justify-center border border-brown/20 bg-manila/35 shadow-[inset_0_1px_4px_--alpha(var(--color-brown)/14%)]">
+        {/* the same `sizes` on the cover and in the folder, so it is downloaded once */}
+        {screen && <Image src={screen.src} alt={screen.alt} sizes="(width >= 40rem) 27rem, 80vw" className="absolute inset-0 size-full bg-sheet object-contain" />}
+        {["-top-1 -left-1", "-top-1 -right-1 rotate-90", "-right-1 -bottom-1 rotate-180", "-bottom-1 -left-1 -rotate-90"].map((corner) => (
+          <svg key={corner} viewBox="0 0 28 28" aria-hidden className={`absolute w-[8%] ${corner}`}>
+            <path d="M0 0H28L0 28Z" className="fill-[color-mix(in_oklab,var(--color-manila)_62%,var(--color-brown))]" />
+            <path d="M3 21L21 3" fill="none" className="stroke-cream/45" />
+          </svg>
+        ))}
+        {!screen && (
+          <p className="paper sheet-shadow relative -mt-4 -rotate-[1.2deg] bg-sheet px-3 pt-2.5 pb-1.5 text-center font-mono text-[0.8125rem] leading-snug text-muted-brown">
+            <span className="absolute -top-1.5 left-1/2 h-3 w-10 -translate-x-1/2 rotate-2 bg-manila/85" />
+            Real screenshot <span className="block">to be filed</span>
+          </p>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -524,6 +535,12 @@ function OpenFolder({ file, away }: { file: CaseFile; away: boolean }) {
                 <li key={text}>{text}</li>
               ))}
             </ul>
+            {file.screen && (
+              <figure className="mt-5 max-w-[30rem]">
+                <Mount screen={file.screen} />
+                <figcaption className="mt-2 text-[0.9375rem] leading-snug text-muted-brown">{file.screen.caption}</figcaption>
+              </figure>
+            )}
 
             <h3 className="mt-7 font-display text-2xl font-semibold lg:mt-6">Stack</h3>
             <ul className="mt-3 flex flex-wrap gap-2">

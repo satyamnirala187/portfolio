@@ -21,7 +21,7 @@ const plexMono = IBM_Plex_Mono({
 });
 
 const title = "Satyam Nirala — Product-minded builder";
-const description = "I design and build AI-powered websites, agents, and business tools for real workflows.";
+const description = "I design and build websites, AI agents and business tools. Case files: DataPilot, SoundLikeMe and RouteWise.";
 
 // No metadataBase: on Vercel the address of the social image comes from the project's own production domain.
 export const metadata: Metadata = {
