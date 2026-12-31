@@ -13,7 +13,6 @@ import { Opening } from "./opening";
 import { Perch, Roof } from "./perch";
 import { Request } from "./request";
 import { ServiceForms } from "./service-forms";
-import { SoundToggle } from "./sound-toggle";
 import { Timeline } from "./timeline";
 
 // id, heading, Mr. Clock's line, and what he says about its link in the header
@@ -83,7 +82,6 @@ export default function Home() {
                 </a>
               ))}
             </nav>
-            <SoundToggle />
             <a
               href="#request"
               data-tip={aboutRequest}

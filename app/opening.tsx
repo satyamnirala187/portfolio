@@ -4,7 +4,6 @@ import { useEffect, useRef } from "react";
 import { useLenis } from "lenis/react";
 import { paperBits } from "@/lib/clock-pixels";
 import { gsap } from "@/lib/gsap";
-import { setLine } from "@/lib/voice";
 import { Folder } from "./folder";
 import { Note } from "./note";
 
@@ -70,7 +69,6 @@ export function Opening() {
         .to("[data-clock-handle]", { scaleX: 1, scaleY: 1, duration: 0.26, ease: "power2.out" })
         .to("[data-clock-arm]", { keyframes: { rotation: [0, 18, -4, 18, -4, 0] }, duration: 1.3, ease: "sine.inOut" }, ALIVE + 0.18)
 
-        .call(setLine, [GREETING], NOTE) // silent unless Sound On was already pressed
         .fromTo("[data-hello]", { y: 10, scale: 0.96, autoAlpha: 0 }, { y: 0, scale: 1, autoAlpha: 1, duration: 0.25, ease: "power3.out" }, NOTE)
         .fromTo("[data-letter]", { opacity: 0 }, { opacity: 1, duration: 0.01, stagger: { amount: 0.4 } }, NOTE + 0.1)
         .fromTo("[data-label]", { scale: 1.5, autoAlpha: 0 }, { scale: 1, autoAlpha: 1, duration: 0.16, ease: "power3.in" }, LABEL)

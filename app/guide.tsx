@@ -3,7 +3,6 @@
 import { useEffect } from "react";
 import { useLenis } from "lenis/react";
 import { gsap, ScrollTrigger } from "@/lib/gsap";
-import { setLine } from "@/lib/voice";
 
 // What he does once he has sat down. Arm 0 is the raised hand and negative swings it out to the left; lean tilts him over his seat.
 const wave = { arm: [16, 0, 16, 0, 16, 0], lean: [0] };
@@ -447,13 +446,11 @@ export function Guide() {
       };
 
       const say = () => {
-        const news = !!asked || said !== here(); // he does not say a line again because the pointer has left
         said = here();
         tipped = !!asked;
         const line = asked?.dataset.tip ?? visit?.line ?? stops[said].perch.dataset.says;
         if (!line) return hide();
         if (text.textContent !== line) text.textContent = line;
-        setLine(line, news);
         pick = choose();
         const spot = places(!!asked)[pick];
         if (!spot) return hide();

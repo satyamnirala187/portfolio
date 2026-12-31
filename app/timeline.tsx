@@ -8,6 +8,7 @@ import { Stamp } from "./case-files";
 // In order. Only confirmed dates are printed: an entry without one has a name on its label instead. `tip` is what Mr. Clock adds.
 const entries: { label: string; title: string | string[]; role?: string; tip: string }[] = [
   { label: "CSE + UI", title: "Computer Science student and UI designer", tip: "Computer Science student and UI designer. I build the product and care how it feels to use." },
+  { label: "IIT Guwahati", title: "BSc (Hons) Data Science and AI", role: "Online", tip: "BSc (Hons) in Data Science and AI at IIT Guwahati, studied online, next to Computer Science." },
   { label: "May 2026–Present", title: "IEEE Computer Society, FOT", role: "Outreach Lead", tip: "Satyam leads outreach for the IEEE Computer Society, FOT, since May 2026." },
   { label: "Jun 2026–Present", title: "Picapool", tip: "Picapool, since June 2026. Only the name is on file here." },
   { label: "Nov 2026", title: "Nirala Labs started", tip: "Nirala Labs began in November 2026: websites, WhatsApp agents and maintenance." },
@@ -16,7 +17,7 @@ const entries: { label: string; title: string | string[]; role?: string; tip: st
 ];
 
 // how each tag hangs on desktop: how far below the cord, in svh, and how crooked, in degrees
-const hangs = [[5, -0.7], [8, 0.5], [4, -0.4], [11, 0.9], [6, -0.8], [8, 0.4]];
+const hangs = [[5, -0.7], [9, 0.6], [6, -0.5], [8, 0.5], [4, -0.4], [11, 0.9], [6, -0.8]];
 
 // The same two layouts as the `rail` variant in globals.css.
 const RAIL = "(width >= 64rem) and (height >= 40rem) and (scripting: enabled) and (prefers-reduced-motion: no-preference)";
@@ -102,7 +103,7 @@ export function Timeline({ roof }: { roof: React.ReactNode }) {
   }, [lenis]);
 
   return (
-    <section ref={section} id="timeline" className="pb-8 rail:h-[calc(300svh-3.25rem)] rail:pb-0">
+    <section ref={section} id="timeline" className="pb-8 rail:h-[calc(360svh-3.25rem)] rail:pb-0">
       <div className="contents rail:sticky rail:top-13 rail:flex rail:h-[calc(100svh-3.25rem)] rail:flex-col">
         <div className="pt-24 lg:pt-34">{roof}</div>
 
@@ -153,7 +154,7 @@ function Tag({ label, title, role, tip }: (typeof entries)[number]) {
               {names.map((name) => (
                 <li key={name} className="flex items-center justify-between gap-2">
                   {name}
-                  {name === "DataPilot" && <Stamp className="-mt-2 -rotate-[4deg] border-[3px] px-1 text-[0.6875rem]">Shipped</Stamp>}
+                  {name === "DataPilot" && <Stamp className="-mt-2 -rotate-[4deg] border-[3px] px-1 text-[0.6875rem] @max-[15rem]:border-2 @max-[15rem]:px-0.5 @max-[15rem]:text-[0.5rem]">Shipped</Stamp>}
                 </li>
               ))}
             </ul>

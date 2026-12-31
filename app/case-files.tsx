@@ -8,7 +8,6 @@ import { type CaseFile, files, type Print } from "@/lib/files";
 import { Flip, gsap, ScrollTrigger } from "@/lib/gsap";
 import { Folder } from "./folder";
 import { Perch } from "./perch";
-import { SoundToggle } from "./sound-toggle";
 
 // seconds from the click
 const SWING = 0.24; // the cover starts to swing open
@@ -130,7 +129,6 @@ export function CaseFiles() {
     const card = cards()[index];
     const panel = panels()[index];
     const cover = slots()[index].querySelector("[data-cover]")!;
-    const wide = matchMedia("(width >= 64rem)").matches;
 
     flight.current?.kill();
     const fold = unfold(index);
@@ -151,7 +149,7 @@ export function CaseFiles() {
       )
       .fromTo(panel, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.12, ease: "none" }, 0.06)
       .add(fold.paused(false), SWING)
-      .fromTo(wide ? "[data-controls]" : "[data-controls], [data-sound]", { y: 14, opacity: 0 }, { y: 0, opacity: 1, duration: 0.25, ease: "power2.out" }, 0.45));
+      .fromTo("[data-controls]", { y: 14, opacity: 0 }, { y: 0, opacity: 1, duration: 0.25, ease: "power2.out" }, 0.45));
   };
 
   // The stamp comes down on the page, and the paper gives a little under it.
@@ -359,19 +357,6 @@ export function CaseFiles() {
               <div data-cover inert aria-hidden className="absolute top-0 left-0 *:backface-hidden" />
             </div>
           ))}
-        </div>
-
-        {/* The page's own sound button is out of reach behind the folder. On desktop this one lies exactly over it. */}
-        <div className="pointer-events-none absolute inset-x-0 top-0 mx-auto flex max-w-[90rem] justify-end pt-2.5 pr-2 lg:items-center lg:gap-x-6 lg:pt-1 lg:pr-10">
-          <div
-            data-sound
-            className="pointer-events-auto max-lg:[&>button]:decoration-maroon lg:paper lg:sheet-shadow lg:-mx-2.5 lg:bg-sheet lg:px-2.5"
-          >
-            <SoundToggle />
-          </div>
-          <span aria-hidden className="stamp invisible px-3 py-1.5 text-xs tracking-wide max-lg:hidden">
-            File a Request
-          </span>
         </div>
 
         <div className="absolute inset-x-(--side) top-(--top)">
