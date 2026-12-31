@@ -1,6 +1,7 @@
 import type { StaticImageData } from "next/image";
 import datapilot from "@/assets/datapilot-screen.webp";
 import routewise from "@/assets/routewise-screen.webp";
+import soundlikeme from "@/assets/soundlikeme-compose.webp";
 
 // The case files, in filing order. Every line here must be true and checkable: no invented results.
 export type CaseFile = {
@@ -78,8 +79,12 @@ export const files: CaseFile[] = [
       "It was built for one user first, so there is no public sign-up.",
       "The code is private, so there is no GitHub link.",
     ],
+    screen: {
+      src: soundlikeme,
+      alt: "SoundLikeMe’s empty “New post” form: a topic, notes with the facts to use, a pillar, and a Generate button.",
+      caption: "Compose screen. Nothing is posted without approval.",
+    },
     stack: ["Next.js", "TypeScript", "Tailwind CSS", "shadcn/ui", "PostgreSQL", "Better Auth", "Gemini", "Groq", "Vercel"],
-    note: "File note: a real screen is still to be filed.",
     demo: "https://soundlikeme.vercel.app",
   },
   {
