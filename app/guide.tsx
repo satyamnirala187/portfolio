@@ -80,6 +80,7 @@ export function Guide() {
       let sink = 0; // LEGS in pixels
       let lastScroll = 0;
       let loose: boolean | undefined;
+      let hidden = false; // behind the papers
       let held: Held | undefined;
       let origin: Point = { x: 0, y: 0 }; // where the stylesheet puts him on the page
       const moved = new Map<HTMLElement, number>(); // seats the visitor chose, 0 to 1 along their edge
@@ -88,6 +89,7 @@ export function Guide() {
       let lastTap = -1000;
       let seated = true;
       let flying = false;
+      let bob: gsap.core.Tween | undefined;
       let impact = 0; // how hard he lands, 0 to 1: only after being carried or sent somewhere
 
       // --- where the scroll puts him
@@ -150,6 +152,7 @@ export function Guide() {
           y: mix(height(a, scroll), height(b, scroll), smooth(p)),
           near,
           seated: p === 0 || p === 1,
+          behind: p > 0 && p < 1 && Math.abs(height(b, scroll) - mix(height(a, scroll), height(b, scroll), smooth(p))) > clock.offsetHeight,
           stuck: ride > 0 && ride < stops[near].held,
         };
       };
@@ -162,7 +165,7 @@ export function Guide() {
       const place = () => {
         const scroll = trigger!.progress * trigger!.end;
         const velocity = trigger!.getVelocity();
-        const on = visit ? { ...visit.seat.getBoundingClientRect().toJSON(), near, seated: true, stuck: true } : curve(scroll);
+        const on = visit ? { ...visit.seat.getBoundingClientRect().toJSON(), near, seated: true, behind: false, stuck: true } : curve(scroll);
         const away = clock.parentElement !== home;
         // Sitting, he belongs to the page, and on his way or on a sticky seat to the screen. Phones scroll ahead of
         // scripts, so whichever he is attached to is the one he cannot shake against.
@@ -233,6 +236,9 @@ export function Guide() {
           loose = free;
           Object.assign(clock.style, free ? { position: "fixed", left: "0", top: "0" } : { position: "", left: "", top: "" });
         }
+        // On his way down he slips behind the folders and forms instead of over what is written on them.
+        const behind = on.behind && !held && !jump && !grab;
+        if (behind !== hidden) clock.toggleAttribute("data-behind", (hidden = behind));
         gsap.set(clock, free ? { x, y } : { x: x - origin.x, y: y + scroll - origin.y });
 
         const across = scroll === lastScroll ? 0 : ((x - at.x) / (scroll - lastScroll)) * velocity;
@@ -240,6 +246,7 @@ export function Guide() {
         const riding = !held || held.joined > 0;
         lastScroll = scroll;
         at = { x, y };
+        bob?.paused(y > screen.height || y + sink / LEGS < 0); // nobody sees him there
 
         if (still) {
           if (here() !== said && !grab) settle();
@@ -623,7 +630,7 @@ export function Guide() {
         carry();
         stand(false);
         settle();
-        if (!still) gsap.to(air, { bob: 1, duration: 1.7, ease: "sine.inOut", repeat: -1, yoyo: true, onUpdate: carry });
+        if (!still) bob = gsap.to(air, { bob: 1, duration: 1.7, ease: "sine.inOut", repeat: -1, yoyo: true, onUpdate: carry });
         ScrollTrigger.addEventListener("refresh", remeasure);
         document.addEventListener("click", leap);
         window.addEventListener("folder", callOver);

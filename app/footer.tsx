@@ -1,6 +1,7 @@
-import { GITHUB, LINKEDIN } from "@/lib/links";
+import { EMAIL, GITHUB, INSTAGRAM, LINKEDIN } from "@/lib/links";
 
-const links = { GitHub: GITHUB, LinkedIn: LINKEDIN };
+const links = { LinkedIn: LINKEDIN, GitHub: GITHUB, Instagram: INSTAGRAM };
+const link = "flex min-h-12 items-center text-lg underline decoration-maroon decoration-2 underline-offset-4 hover:text-maroon";
 
 // The front of a manila folder, closed over the end of the page. Its tab goes back to the top.
 export function Footer() {
@@ -21,15 +22,16 @@ export function Footer() {
             <p className="font-display text-4xl leading-none font-semibold tracking-[-0.02em]">Satyam Nirala</p>
             <p className="mt-2 text-lg">Nirala Labs</p>
           </div>
-          <ul className="flex max-sm:flex-col max-sm:border-b max-sm:border-brown/25 sm:gap-x-8">
+          <ul className="flex flex-wrap gap-x-8 max-sm:border-y max-sm:border-brown/25 max-sm:*:first:basis-full max-sm:*:first:border-b max-sm:*:first:border-brown/25 sm:justify-end">
+            <li>
+              <a href={`mailto:${EMAIL}`} className={`font-semibold ${link}`}>
+                <span className="sr-only">Email: </span>
+                {EMAIL}
+              </a>
+            </li>
             {Object.entries(links).map(([name, href]) => (
-              <li key={name} className="max-sm:border-t max-sm:border-brown/25">
-                <a
-                  href={href}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="flex min-h-12 items-center text-lg font-semibold underline decoration-maroon decoration-2 underline-offset-4 hover:text-maroon"
-                >
+              <li key={name}>
+                <a href={href} target="_blank" rel="noreferrer" className={`${name === "Instagram" ? "text-muted-brown" : "font-semibold"} ${link}`}>
                   {name}
                   <span className="sr-only">, opens in a new tab</span>
                 </a>

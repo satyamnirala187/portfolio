@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { gsap } from "@/lib/gsap";
 import { Stamp } from "./case-files";
+import { Perch } from "./perch";
 
-// Scope wording is provisional: the lines only spell out what `line` already says.
 const forms = [
   {
     name: "Website",
@@ -68,7 +68,7 @@ export function ServiceForms() {
         </h2>
       </div>
 
-      <ul ref={list} className="mx-auto mt-10 grid max-w-[30rem] gap-y-12 pb-16 lg:mt-9 lg:max-w-none lg:grid-cols-3 lg:gap-x-7 lg:pb-20 xl:gap-x-10">
+      <ul ref={list} className="relative z-2 mx-auto mt-10 grid max-w-[30rem] gap-y-12 pb-16 lg:mt-9 lg:max-w-none lg:grid-cols-3 lg:gap-x-7 lg:pb-20 xl:gap-x-10">
         {forms.map((form, i) => (
           <li
             key={form.name}
@@ -77,7 +77,10 @@ export function ServiceForms() {
             onClick={() => pick(i)}
             onFocus={(e) => e.target.matches(":focus-visible") && pick(i)}
             onBlur={() => drop(i)}
+            className="relative"
           >
+            {/* on desktop Mr. Clock also sits on the last slip, with his legs over its empty margin */}
+            {i === 2 && <Perch id="slip" className="absolute bottom-[calc(100%-0.5rem)] left-0 max-lg:hidden" />}
             <div data-slip>
               <div className={tilts[i]}>
                 <Slip {...form} no={i + 1} approved={i === picked} />

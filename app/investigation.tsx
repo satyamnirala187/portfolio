@@ -7,7 +7,7 @@ import { Stamp } from "./case-files";
 const lines = {
   "What is being checked": "Whether a payment screenshot shown to a shop is real or fake. Fake ones cheat shops.",
   "What is being built": "A dataset of 1,000–2,000 images, and an approach to detect the fakes.",
-  Status: "In progress. Not published, and no results to show yet.",
+  Status: "Not published yet, and no results to show.",
 };
 
 // A reporter's pad, bound with a wire at the top. The scroll turns its cover up and over, then the stamp lands on the page.
@@ -55,13 +55,13 @@ export function Investigation() {
         <div className="paper sheet-shadow absolute inset-x-0.5 inset-y-0 translate-y-1 bg-sheet" />
 
         <div className="paper sheet-shadow relative bg-sheet pt-14">
-          <div className="rules relative px-5 pb-8 lg:grid lg:grid-cols-[9fr_11fr] lg:px-0">
-            <div className="lg:px-10">
+          <div className="rules relative px-5 pb-8 lg:grid lg:grid-cols-[minmax(0,9fr)_minmax(0,11fr)] lg:px-0">
+            <div className="lg:px-8 xl:px-10">
               <h3 className="font-display text-[1.75rem] leading-8 font-semibold tracking-[-0.02em] lg:text-[clamp(2.125rem,3.2vw,2.875rem)] lg:leading-[4rem]">
                 Fake UPI payment screenshot detection
               </h3>
               <div className="flex h-24 items-center lg:h-32">
-                <Stamp className="-rotate-[4deg] text-[clamp(0.9375rem,5vw,1.375rem)]">Research in progress</Stamp>
+                <Stamp className="-rotate-[4deg] text-[clamp(0.9375rem,5vw,1.375rem)] lg:text-[clamp(1rem,1.6vw,1.375rem)]">Research in progress</Stamp>
               </div>
             </div>
             {/* the red line down the middle of a reporter's page */}

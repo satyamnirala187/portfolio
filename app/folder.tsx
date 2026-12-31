@@ -28,7 +28,7 @@ export function Folder({ tab, name, href }: { tab: number; name?: string; href?:
         <Label
           href={href}
           style={{ left: `${(tab * 100) / 3}%` }}
-          className="absolute top-0 flex aspect-[200/46] w-1/3 items-center justify-center font-mono text-[clamp(0.6875rem,3.1vw,0.875rem)] font-semibold decoration-2 underline-offset-4 [a&]:pointer-events-auto [a&]:after:absolute [a&]:after:inset-x-0 [a&]:after:top-full [a&]:after:h-3 [a&]:hover:underline"
+          className="absolute top-0 flex aspect-[200/46] w-1/3 items-center justify-center font-mono text-[clamp(0.6875rem,3.1vw,0.875rem)] font-semibold decoration-2 underline-offset-4 [a&]:pointer-events-auto [a&]:after:absolute [a&]:after:inset-x-0 [a&]:after:-top-2 [a&]:after:-bottom-3 [a&]:hover:underline"
         >
           {name}
         </Label>

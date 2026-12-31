@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useLenis } from "lenis/react";
 import { gsap, ScrollTrigger } from "@/lib/gsap";
-import { GITHUB, LINKEDIN } from "@/lib/links";
+import { EMAIL, LINKEDIN } from "@/lib/links";
 import { Out, Stamp } from "./case-files";
 
 // What each tick writes on the need line. The first three are the names on the service forms, whose links tick them.
@@ -36,8 +36,13 @@ const check = ({ name, contact, need }: Fields) => {
 const write = ({ name, contact, about, need }: Fields) =>
   `Hello Satyam, I have a request.\n\nName: ${name}\nReply to: ${contact}\n${about ? `About: ${about}\n` : ""}\n${need}`;
 
+const LONGEST = 2000; // Windows does nothing at all with a longer email link
+
+const mail = (subject: string, body: string) =>
+  `mailto:${EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body.replaceAll("\n", "\r\n"))}`;
+
 // A duplicate book. Nothing here can send a request, so it writes one out: the carbon copy comes out from under the
-// form, to be copied and sent by hand. The fields belong to the browser, and `fields` follows them from the first try on.
+// form, and the visitor's own email app sends it. The fields belong to the browser, and `fields` follows them from the first try on.
 export function Request() {
   const lenis = useLenis();
   const desk = useRef<HTMLDivElement>(null);
@@ -103,7 +108,7 @@ export function Request() {
 
     const paper = copy.current!;
     const [box, book] = [paper, form.current!].map((el) => el.getBoundingClientRect());
-    paper.querySelector("button")!.focus({ preventScroll: true });
+    paper.querySelector("a")!.focus({ preventScroll: true });
 
     // no further than it takes to see all of it, and never up behind the header or Mr. Clock's ledge
     const top = Math.max(88, desk.current!.parentElement!.querySelector(".ledge")!.getBoundingClientRect().bottom);
@@ -151,7 +156,7 @@ export function Request() {
 
           <div className="grid grid-cols-1 gap-x-8 gap-y-3 px-4 pt-5 pb-6 sm:grid-cols-2 sm:px-8 sm:pt-6 sm:pb-8">
             <Field id="name" label="Name" wrong={wrong.name}>
-              {(props) => <input {...props} type="text" autoComplete="name" className={`${line} h-11`} />}
+              {(props) => <input {...props} type="text" maxLength={100} autoComplete="name" className={`${line} h-11`} />}
             </Field>
             <Field id="contact" label="Email or WhatsApp" wrong={wrong.contact}>
               {(props) => (
@@ -206,8 +211,8 @@ export function Request() {
                 Prepare my request
               </button>
               <p className="text-[0.9375rem] leading-snug text-pretty text-muted-brown">
-                <span className="[@media(scripting:none)]:hidden">Nothing is sent from this page. You get a copy to send yourself.</span>
-                <span className="hidden [@media(scripting:none)]:inline">This form needs JavaScript. Please write to me on LinkedIn.</span>
+                <span className="[@media(scripting:none)]:hidden">This page only prepares it. You send it from your own email.</span>
+                <span className="hidden [@media(scripting:none)]:inline">This form needs JavaScript. Please write to me by email or on LinkedIn.</span>
               </p>
             </div>
           </div>
@@ -215,11 +220,16 @@ export function Request() {
       </div>
 
       {text ? (
-        <Copy ref={copy} text={text} />
+        <Copy ref={copy} text={text} subject={`Request from ${fields!.name}${fields!.about ? `: ${fields!.about}` : ""}`} />
       ) : (
         <div className="mt-14 lg:mt-10">
           <p className="text-lg">Or skip the form and write to me directly.</p>
-          <Links className="mt-3" />
+          <div className="mt-3 flex gap-3">
+            <a href={`mailto:${EMAIL}`} className="btn flex-1 sm:flex-none">
+              Email
+            </a>
+            <Out href={LINKEDIN} name="LinkedIn" of="Satyam Nirala" className="flex-1 sm:flex-none" />
+          </div>
         </div>
       )}
     </div>
@@ -254,11 +264,13 @@ function Field({ id, label: title, wrong, className = "", children }: { id: stri
   );
 }
 
-function Copy({ ref, text }: { ref: React.Ref<HTMLElement>; text: string }) {
+function Copy({ ref, text, subject }: { ref: React.Ref<HTMLElement>; text: string; subject: string }) {
   const typed = useRef<HTMLParagraphElement>(null);
   const [copied, setCopied] = useState("");
   const [failed, setFailed] = useState(false);
   const done = copied === text;
+  const filled = mail(subject, text);
+  const long = filled.length > LONGEST;
 
   const take = async () => {
     try {
@@ -294,17 +306,29 @@ function Copy({ ref, text }: { ref: React.Ref<HTMLElement>; text: string }) {
             {text}
           </p>
 
-          <button type="button" onClick={take} className="btn btn-primary mt-5 w-full">
-            {done ? "Copied" : "Copy request"}
-          </button>
-          <p aria-live="polite" className="mt-3 leading-snug text-pretty">
+          <a
+            href={long ? mail(subject, "") : filled}
+            onClick={long ? take : undefined}
+            onKeyDown={(e) => e.repeat && e.preventDefault()} // Enter, still held down from the form
+            className="btn btn-primary mt-5 w-full"
+          >
+            Send by email
+          </a>
+          <div className="mt-3 flex gap-3 *:flex-1 *:px-2 max-[359px]:text-[0.9375rem]">
+            <button type="button" onClick={take} className="btn">
+              {done ? "Copied" : "Copy request"}
+            </button>
+            <Out href={LINKEDIN} name="LinkedIn" of="Satyam Nirala" className="" />
+          </div>
+          <p aria-live="polite" className="mt-3 leading-snug text-pretty wrap-anywhere">
             {failed
-              ? "Your browser did not allow copying. The text is selected, so copy it by hand."
+              ? `Your browser did not allow copying. The text is selected: copy it by hand and send it to ${EMAIL}.`
               : done
-                ? "Copied. Now paste it in a message to me on LinkedIn."
-                : "Then paste it in a message to me on LinkedIn."}
+                ? `Copied. Paste it in an email to ${EMAIL}, or in a message on LinkedIn.`
+                : long
+                  ? "This is too long to fill in for you. The button copies it and opens an empty email: paste it there."
+                  : `Your email app opens with this filled in, and you press send. No email app? Copy it and send it to ${EMAIL}.`}
           </p>
-          <Links className="mt-3" />
 
           <div className="mt-6 border-t-2 border-dashed border-brown/30 pt-4">
             <p className={label}>Once you send it</p>
@@ -325,15 +349,6 @@ function Copy({ ref, text }: { ref: React.Ref<HTMLElement>; text: string }) {
         </div>
       </div>
     </section>
-  );
-}
-
-function Links({ className }: { className: string }) {
-  return (
-    <div className={`flex gap-3 ${className}`}>
-      <Out href={LINKEDIN} name="LinkedIn" of="Satyam Nirala" className="flex-1 sm:flex-none" />
-      <Out href={GITHUB} name="GitHub" of="satyamnirala187" className="flex-1 sm:flex-none" />
-    </div>
   );
 }
 

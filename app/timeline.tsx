@@ -109,7 +109,7 @@ export function Timeline({ roof }: { roof: React.ReactNode }) {
           </div>
           <ol className="flex flex-col gap-y-5 rail:flex-row rail:items-start rail:gap-x-12">
             {entries.map((entry, i) => (
-              <li key={entry.label} style={{ "--drop": `${hangs[i][0]}svh`, "--tilt": `${hangs[i][1]}deg` } as React.CSSProperties} className="@container rail:w-[clamp(17rem,min(26vw,44svh),25rem)] rail:origin-top rail:rotate-(--tilt)">
+              <li key={entry.label} style={{ "--drop": `${hangs[i][0]}svh`, "--tilt": `${hangs[i][1]}deg` } as React.CSSProperties} className="@container rail:w-[clamp(17rem,min(26vw,44svh),30rem)] rail:origin-top rail:rotate-(--tilt)">
                 <Tag {...entry} />
               </li>
             ))}

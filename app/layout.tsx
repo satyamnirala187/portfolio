@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Fraunces, IBM_Plex_Mono, Instrument_Sans } from "next/font/google";
 import { SmoothScroll } from "./smooth-scroll";
 import "./globals.css";
@@ -20,11 +20,18 @@ const plexMono = IBM_Plex_Mono({
   variable: "--font-plex-mono",
 });
 
+const title = "Satyam Nirala — Product-minded builder";
+const description = "I design and build AI-powered websites, agents, and business tools for real workflows.";
+
+// No metadataBase: on Vercel the address of the social image comes from the project's own production domain.
 export const metadata: Metadata = {
-  title: "Satyam Nirala — Product-minded builder",
-  description:
-    "I design and build AI-powered websites, agents, and business tools for real workflows.",
+  title,
+  description,
+  openGraph: { title, description, siteName: "Satyam Nirala", type: "website", locale: "en" },
+  twitter: { card: "summary_large_image" },
 };
+
+export const viewport: Viewport = { themeColor: "#FFF6E8" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

@@ -60,6 +60,19 @@ export function CaseFiles() {
     return () => mm.revert();
   }, []);
 
+  // The first time the browser lays out the open folders takes a moment, so that is done while the finger is still going down.
+  useEffect(() => {
+    const cards = list.current!;
+    const warm = () => {
+      const { style } = dialog.current!;
+      style.cssText = "display: block; visibility: hidden";
+      dialog.current!.getBoundingClientRect();
+      style.cssText = "";
+    };
+    cards.addEventListener("pointerdown", warm, { once: true });
+    return () => cards.removeEventListener("pointerdown", warm);
+  }, []);
+
   // --- a folder opens: its closed cover swings to the left, and the left page turns over with it
 
   const unfold = (index: number) => {
@@ -289,11 +302,16 @@ export function CaseFiles() {
         </h2>
       </div>
 
-      <ul ref={list} className="mx-auto mt-10 grid max-w-[44rem] gap-y-14 pb-16 lg:mt-9 lg:max-w-none lg:grid-cols-3 lg:gap-x-7 lg:pb-20 xl:gap-x-10">
+      <ul ref={list} className="relative z-2 mx-auto mt-10 grid max-w-[44rem] gap-y-14 pb-16 lg:mt-9 lg:max-w-none lg:grid-cols-3 lg:gap-x-7 lg:pb-20 xl:gap-x-10">
         {files.map((file, i) => (
           <li key={file.id} className="@container relative">
-            {/* where the folders are stacked, Mr. Clock sits on the edge of each one on the way down */}
-            {i > 0 && <Perch id={file.id} className="absolute right-[1%] bottom-[calc(100%-7.33cqw)] lg:hidden" />}
+            {/* Mr. Clock sits on the edge of these on the way down: of both where the folders are stacked, of the last one on desktop */}
+            {i > 0 && (
+              <Perch
+                id={file.id}
+                className={`absolute right-[1%] bottom-[calc(100%-7.33cqw)] ${i === 1 ? "lg:hidden" : "lg:right-auto lg:bottom-[calc(100%-7.33cqw-0.5rem)] lg:left-[8%]"}`}
+              />
+            )}
             <div data-deal>
               <div className={tilts[i]}>
                 <Cover file={file} tab={i} onOpen={() => open(i)} />
@@ -426,7 +444,7 @@ function Cover({ file, tab, onOpen }: { file: CaseFile; tab: number; onOpen: () 
 
 // Two pages in a manila folder on desktop, one full-screen sheet on phones.
 function OpenFolder({ file, away }: { file: CaseFile; away: boolean }) {
-  const glance = { Result: file.result, Status: file.status, "Built with": file.builtWith, Type: file.type };
+  const glance = { Result: file.result, Status: file.status, "Built with": file.builtWith };
 
   return (
     <article

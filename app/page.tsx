@@ -19,8 +19,8 @@ import { Timeline } from "./timeline";
 // On phones that is far right, so his note fits beside him and not on the heading.
 const sections = [
   ["case-files", "Case Files", "These are the case files. Open\u00a0one\u00a0folder.", 0.9, 0.76],
-  ["timeline", "Timeline", "Timeline, in order. Nirala Labs began in November 2026.", 0.98, 0.9],
-  ["service-forms", "Service Forms", "Nirala Labs services. Pick\u00a0a\u00a0form.", 1, 0.97],
+  ["timeline", "Timeline", "Timeline, in order. Nirala Labs began in November 2026.", 0.98, 0.8],
+  ["service-forms", "Service Forms", "Nirala Labs services. Pick\u00a0a\u00a0form.", 1, 0.8],
   ["notes", "Notes", "Investigation notes. Research in progress.", 0.96, 0.9],
   ["request", "File a Request", "File a request. I’ll point you there.", 0.9, 0.9],
 ] as const;
@@ -44,19 +44,19 @@ export default function Home() {
 
       <div id="page" className="overflow-x-clip">
         <header className="paper sticky top-0 z-40 border-b border-brown/25 bg-cream">
-          <div className="mx-auto flex max-w-[90rem] flex-wrap items-center gap-x-3 px-4 pt-1 max-[359px]:gap-x-2 sm:gap-x-6 sm:px-10 lg:pb-1">
-            <a href="#home" className="mr-auto font-display text-[1.0625rem] font-semibold max-[359px]:text-[0.9375rem] sm:text-xl">
+          <div className="mx-auto flex max-w-[90rem] flex-wrap items-center gap-x-3 px-4 max-[359px]:gap-x-2 sm:gap-x-6 sm:px-10 lg:py-1">
+            <a href="#home" className="mr-auto flex min-h-11 items-center font-display text-[1.0625rem] font-semibold max-[359px]:text-[0.9375rem] sm:text-xl">
               Satyam Nirala
             </a>
             <nav
               aria-label="Main"
-              className="order-last flex w-full justify-between text-[0.8125rem] sm:text-sm lg:order-none lg:mr-4 lg:w-auto lg:gap-8 lg:text-[0.9375rem]"
+              className="order-last -mx-1.5 flex w-[calc(100%+0.75rem)] justify-between text-[0.8125rem] sm:text-sm lg:order-none lg:mr-2.5 lg:w-auto lg:gap-5 lg:text-[0.9375rem]"
             >
               {sections.slice(0, 4).map(([id, title]) => (
                 <a
                   key={id}
                   href={`#${id}`}
-                  className="py-2.5 decoration-maroon decoration-2 underline-offset-4 hover:underline"
+                  className="flex min-h-11 items-center px-1.5 decoration-maroon decoration-2 underline-offset-4 hover:underline"
                 >
                   {title}
                 </a>
@@ -65,7 +65,7 @@ export default function Home() {
             <SoundToggle />
             <a
               href="#request"
-              className="stamp px-2 py-1 text-[0.6875rem] tracking-wide transition-colors max-[359px]:px-1 max-[359px]:tracking-tight hover:bg-maroon hover:text-cream sm:px-3 sm:py-1.5 sm:text-xs"
+              className="stamp relative px-2 py-1 text-[0.6875rem] after:absolute after:inset-x-0 after:-inset-y-2.5 tracking-wide transition-colors max-[359px]:px-1 max-[359px]:tracking-tight hover:bg-maroon hover:text-cream sm:px-3 sm:py-1.5 sm:text-xs"
             >
               File a Request
             </a>
@@ -100,7 +100,7 @@ export default function Home() {
             {/* No transform or z-index on this wrapper: Mr. Clock has to rise above the opening overlay from here. */}
             <div className="relative lg:col-start-3 lg:mt-28 lg:mb-11">
               {/* Folders ignore the pointer so the see-through corner of one never blocks the tab behind it. */}
-              <div className="pointer-events-none relative">
+              <div className="pointer-events-none relative z-2">
                 <div data-folder className="absolute inset-x-0 top-0 bottom-3">
                   <div className="folder rotate-[-2.2deg]">
                     <Folder tab={2} name="RouteWise" href="#case-files" />
@@ -144,7 +144,7 @@ export default function Home() {
               {/* on a phone the row above is kept short enough for him to be on the first screen */}
               <div className="-mt-4 max-lg:-mb-5 sm:max-lg:-mt-1 sm:max-lg:-mb-9 lg:absolute lg:bottom-[calc(100%-3.5rem)] lg:left-[17%] min-[75rem]:left-[15.5%]">
                 <Perch id="home" says="Start with the case files.">
-                  <div data-clock className="pointer-events-none absolute z-30 w-(--clock)">
+                  <div data-clock className="pointer-events-none absolute z-30 w-(--clock) data-behind:not-has-focus-visible:z-1">
                     <span data-shadow className="absolute inset-0 origin-bottom">
                       <i className="absolute inset-x-[34%] -bottom-[2%] h-[6%] translate-x-[14%] rounded-[50%] bg-brown/30 blur-[2px]" />
                     </span>
