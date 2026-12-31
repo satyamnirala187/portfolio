@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useLenis } from "lenis/react";
-import { type CaseFile, files } from "@/lib/files";
+import { type CaseFile, files, type Print } from "@/lib/files";
 import { Flip, gsap, ScrollTrigger } from "@/lib/gsap";
 import { Folder } from "./folder";
 import { Perch } from "./perch";
@@ -436,7 +436,7 @@ function Cover({ file, tab, onOpen }: { file: CaseFile; tab: number; onOpen: () 
 }
 
 // An album mount with a real screen in it, or still waiting for one.
-function Mount({ screen }: { screen: CaseFile["screen"] }) {
+function Mount({ screen }: { screen?: Print }) {
   return (
     <div className="paper sheet-shadow aspect-[16/9.4] bg-sheet p-[4.5%]">
       <div className="relative flex h-full items-center justify-center border border-brown/20 bg-manila/35 shadow-[inset_0_1px_4px_--alpha(var(--color-brown)/14%)]">
@@ -544,6 +544,11 @@ function OpenFolder({ file, away }: { file: CaseFile; away: boolean }) {
             {file.screen && (
               <figure className="mt-5 max-w-[30rem]">
                 <Mount screen={file.screen} />
+                {file.detail && (
+                  <div className="mt-3">
+                    <Mount screen={file.detail} />
+                  </div>
+                )}
                 <figcaption className="mt-2 text-[0.9375rem] leading-snug text-muted-brown">{file.screen.caption}</figcaption>
               </figure>
             )}

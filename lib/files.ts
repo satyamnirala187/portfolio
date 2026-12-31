@@ -1,7 +1,11 @@
 import type { StaticImageData } from "next/image";
+import datapilotChart from "@/assets/datapilot-chart-screen.webp";
 import datapilot from "@/assets/datapilot-screen.webp";
+import routewisePlan from "@/assets/routewise-plan-screen.webp";
 import routewise from "@/assets/routewise-screen.webp";
 import soundlikeme from "@/assets/soundlikeme-compose.webp";
+
+export type Print = { src: StaticImageData; alt: string };
 
 // The case files, in filing order. Every line here must be true and checkable: no invented results.
 export type CaseFile = {
@@ -19,7 +23,8 @@ export type CaseFile = {
   problem: string;
   built: string[];
   proof: string[];
-  screen?: { src: StaticImageData; alt: string; caption: string }; // a real one, cropped and never redrawn. Without it the mount stays empty
+  screen?: Print & { caption: string }; // a real one, cropped and never redrawn. Without it the mount stays empty
+  detail?: Print; // a second one under the same caption, in the open folder only
   stack: string[];
   note?: string; // typed at the foot of a short left page. It repeats a fact from this file, never a new claim.
   demo?: string;
@@ -50,8 +55,12 @@ export const files: CaseFile[] = [
     ],
     screen: {
       src: datapilot,
-      alt: "DataPilot answering “What is the profit for each product in the Electronics category?” with four summary cards and a bar chart of profit by product.",
+      alt: "DataPilot answering “What is the profit for each product in the Electronics category?” with cards for the highest, lowest, total and average, beside a bar chart of profit by product.",
       caption: "The live app. The store and its numbers are made up.",
+    },
+    detail: {
+      src: datapilotChart,
+      alt: "The bar chart from the same answer, profit by product name: Orvexa Bluetooth Speaker is far ahead of Nuvaro Smart TV and two pairs of wireless headphones.",
     },
     stack: ["React", "Vite", "FastAPI", "PostgreSQL", "SQLGlot", "Gemini", "GroqCloud"],
     demo: "https://data-pilot-flax.vercel.app",
@@ -110,8 +119,12 @@ export const files: CaseFile[] = [
     ],
     screen: {
       src: routewise,
-      alt: "RouteWise plan for two riders, Asha and Bilal: road distance, riding time and numbered stops for each, all with synthetic parcels.",
+      alt: "A RouteWise rider’s route on the phone, 1 of 3 stops done: P2 Customer 7 is Completed, P2 Customer 5 is Next and P2 Customer 8 is Postponed. Two of the changes are waiting to sync.",
       caption: "Made-up test orders. Road data © OpenStreetMap contributors.",
+    },
+    detail: {
+      src: routewisePlan,
+      alt: "RouteWise plan for one rider, Asha, on a scooter: 5.2 km, about 10 minutes, and five numbered stops from the office, all synthetic parcels.",
     },
     stack: ["React", "TypeScript", "Tailwind CSS", "Vite", "FastAPI", "PostgreSQL"],
     note: "File note: made-up test orders, no real customers.",
