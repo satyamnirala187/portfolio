@@ -16,4 +16,5 @@ npm run build
 - Request form: `app/request.tsx`. It has no server: it writes the request out, and the visitor sends it from their own email app or copies it. All contact addresses are in `lib/links.ts`.
 - Opening: the timeline is in `app/opening.tsx`, the paper bits in `lib/clock-pixels.ts`.
 - Sharing: the title, description and colours are in `app/layout.tsx`, beside the icons and `opengraph-image.jpg`. The site's address, https://satyamnirala.tech, is written there and in `app/robots.txt` and `app/sitemap.xml`.
+- Security headers: `next.config.ts`. The page is static, so `scripts/build.mjs` builds it twice and allows each inline script by its hash. Build with `npm run build`, not `next build`, or the policy is missing. `next dev` runs without it. Anything from another address has to be added there first.
 - Animation: import `gsap` from `lib/gsap.ts`. `app/smooth-scroll.tsx` runs Lenis on GSAP's ticker; do not add another RAF loop. `FLOW` in that file sets how heavy the scroll feels: lower is slower and more like water.

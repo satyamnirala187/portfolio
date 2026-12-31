@@ -578,7 +578,7 @@ export function Stamp({ className, children }: { className: string; children: st
 
 export function Out({ href, name, of, className }: { href: string; name: string; of: string; className: string }) {
   return (
-    <a href={href} target="_blank" rel="noreferrer" className={`btn ${className}`}>
+    <a href={href} target="_blank" rel="noopener noreferrer" className={`btn ${className}`}>
       {name}
       <span className="sr-only">: {of}, opens in a new tab</span>
     </a>

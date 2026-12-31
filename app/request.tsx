@@ -19,8 +19,11 @@ const LAND = 0.75; // seconds until the stamp is on the copy, together with Mr. 
 
 type Fields = { name: string; contact: string; about?: string; need: string };
 
+// Invisible characters have no place in an email: control codes, and the marks that turn the direction of the text around.
 const read = (form: HTMLFormElement) =>
-  Object.fromEntries([...new FormData(form)].map(([key, value]) => [key, String(value).trim()])) as Fields;
+  Object.fromEntries(
+    [...new FormData(form)].map(([key, value]) => [key, String(value).replace(/[^\P{Cc}\n\t]|[\u202a-\u202e\u2066-\u2069]/gu, "").trim()]),
+  ) as Fields;
 
 const check = ({ name, contact, need }: Fields) => {
   const wrong: Partial<Record<"name" | "contact" | "need", string>> = {};
@@ -160,7 +163,7 @@ export function Request() {
             </Field>
             <Field id="contact" label="Email or WhatsApp" wrong={wrong.contact}>
               {(props) => (
-                <input {...props} type="text" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} className={`${line} h-11`} />
+                <input {...props} type="text" maxLength={254} inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} className={`${line} h-11`} />
               )}
             </Field>
 
@@ -200,6 +203,7 @@ export function Request() {
                 <textarea
                   {...props}
                   rows={3}
+                  maxLength={5000}
                   onFocus={(e) => e.currentTarget.scrollIntoView({ block: "nearest" })} // Chrome leaves out the scroll margin of a textarea
                   className={`${line} rules field-sizing-content min-h-24 resize-none leading-8`}
                 />
