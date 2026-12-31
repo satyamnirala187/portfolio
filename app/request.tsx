@@ -15,6 +15,16 @@ const starters: Record<string, string> = {
   "Something else": "I need help with ",
 };
 
+// What Mr. Clock adds about each place on the form.
+const tips = {
+  name: "Your name, so the reply can start with it.",
+  contact: "An email address or a WhatsApp number, whichever you answer. This page does not store it.",
+  need: "One line is enough. Say what should be better once it is done.",
+  prepare: "This writes your request out on a carbon copy. Nothing is sent yet.",
+  email: "Opens your email app, addressed to Satyam.",
+  linkedin: "Satyam on LinkedIn. You can send a message there too.",
+};
+
 const LAND = 0.75; // seconds until the stamp is on the copy, together with Mr. Clock's hand
 
 type Fields = { name: string; contact: string; about?: string; need: string };
@@ -133,8 +143,8 @@ export function Request() {
   };
 
   return (
-    // the scroll margins keep whatever has the focus, and its label, out from under Mr. Clock's ledge
-    <div ref={desk} className="isolate grid grid-cols-1 pb-28 lg:pb-32 [&_:is(a,button,input,textarea)]:scroll-mt-34 lg:[&_:is(a,button,input,textarea)]:scroll-mt-44 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:grid-rows-[auto_1fr] lg:gap-x-14">
+    // the scroll margins keep whatever has the focus, and its label, out from under the header and the shelf
+    <div ref={desk} className="isolate grid grid-cols-1 pb-28 lane:pr-(--lane) lg:pb-32 [&_:is(a,button,input,textarea)]:scroll-mt-10 shelf:[&_:is(a,button,input,textarea)]:scroll-mt-32 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:grid-rows-[auto_1fr] lg:gap-x-14">
       <div className="pt-6 lg:pt-7">
         <p className="font-mono text-sm font-semibold tracking-[0.06em] text-muted-brown">FILE A REQUEST</p>
         <h2 className="mt-1 font-display text-4xl leading-[1.02] font-semibold tracking-[-0.02em] text-balance lg:text-5xl">
@@ -158,10 +168,10 @@ export function Request() {
           <div className="mt-1.5 border-t-2 border-dotted border-brown/35" />
 
           <div className="grid grid-cols-1 gap-x-8 gap-y-3 px-4 pt-5 pb-6 sm:grid-cols-2 sm:px-8 sm:pt-6 sm:pb-8">
-            <Field id="name" label="Name" wrong={wrong.name}>
+            <Field id="name" label="Name" tip={tips.name} wrong={wrong.name}>
               {(props) => <input {...props} type="text" maxLength={100} autoComplete="name" className={`${line} h-11`} />}
             </Field>
-            <Field id="contact" label="Email or WhatsApp" wrong={wrong.contact}>
+            <Field id="contact" label="Email or WhatsApp" tip={tips.contact} wrong={wrong.contact}>
               {(props) => (
                 <input {...props} type="text" maxLength={254} inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} className={`${line} h-11`} />
               )}
@@ -171,7 +181,7 @@ export function Request() {
               <legend className={label}>Tick one to start</legend>
               <div className="-mx-1 grid grid-cols-[auto_auto] justify-between md:grid-cols-[repeat(4,auto)] lg:max-xl:grid-cols-[auto_auto] lg:max-xl:justify-start lg:max-xl:gap-x-8">
                 {Object.keys(starters).map((about) => (
-                  <label key={about} className="flex min-h-12 cursor-pointer items-center gap-2.5 px-1 font-semibold max-[389px]:text-[0.9375rem] min-[360px]:whitespace-nowrap">
+                  <label key={about} data-tip={`Tick it and I start the line for you: “${starters[about].trim()}”`} className="flex min-h-12 cursor-pointer items-center gap-2.5 px-1 font-semibold max-[389px]:text-[0.9375rem] min-[360px]:whitespace-nowrap">
                     <span className="relative">
                       <input
                         type="radio"
@@ -198,7 +208,7 @@ export function Request() {
               </div>
             </fieldset>
 
-            <Field id="need" label="What do you need?" wrong={wrong.need} className="sm:col-span-2">
+            <Field id="need" label="What do you need?" tip={tips.need} wrong={wrong.need} className="sm:col-span-2">
               {(props) => (
                 <textarea
                   {...props}
@@ -211,7 +221,7 @@ export function Request() {
             </Field>
 
             <div className="mt-1 flex flex-col gap-x-6 gap-y-3 sm:col-span-2 sm:flex-row sm:items-center">
-              <button type="submit" className="btn btn-primary [@media(scripting:none)]:hidden">
+              <button type="submit" data-tip={tips.prepare} className="btn btn-primary [@media(scripting:none)]:hidden">
                 Prepare my request
               </button>
               <p className="text-[0.9375rem] leading-snug text-pretty text-muted-brown">
@@ -229,10 +239,10 @@ export function Request() {
         <div className="mt-14 lg:mt-10">
           <p className="text-lg">Or skip the form and write to me directly.</p>
           <div className="mt-3 flex gap-3">
-            <a href={`mailto:${EMAIL}`} className="btn flex-1 sm:flex-none">
+            <a href={`mailto:${EMAIL}`} data-tip={tips.email} className="btn flex-1 sm:flex-none">
               Email
             </a>
-            <Out href={LINKEDIN} name="LinkedIn" of="Satyam Nirala" className="flex-1 sm:flex-none" />
+            <Out href={LINKEDIN} name="LinkedIn" of="Satyam Nirala" tip={tips.linkedin} className="flex-1 sm:flex-none" />
           </div>
         </div>
       )}
@@ -246,9 +256,9 @@ const line = "block w-full rounded-none border-b border-brown/55 bg-transparent 
 type Control = { id: string; name: string; required: true; "aria-invalid"?: true; "aria-describedby"?: string };
 
 // The space for a correction is always there, so nothing moves when one is written in.
-function Field({ id, label: title, wrong, className = "", children }: { id: string; label: string; wrong?: string; className?: string; children: (props: Control) => React.ReactNode }) {
+function Field({ id, label: title, tip, wrong, className = "", children }: { id: string; label: string; tip: string; wrong?: string; className?: string; children: (props: Control) => React.ReactNode }) {
   return (
-    <div className={className}>
+    <div data-tip={tip} className={className}>
       <label htmlFor={`request-${id}`} className={`${label} mb-0.5 block`}>
         {title}
       </label>
@@ -313,16 +323,17 @@ function Copy({ ref, text, subject }: { ref: React.Ref<HTMLElement>; text: strin
           <a
             href={long ? mail(subject, "") : filled}
             onClick={long ? take : undefined}
+            data-tip={long ? "Copies the text and opens an empty email. Paste it there, then press send." : "Opens your email app with all of this filled in. You press send, not me."}
             onKeyDown={(e) => e.repeat && e.preventDefault()} // Enter, still held down from the form
             className="btn btn-primary mt-5 w-full"
           >
             Send by email
           </a>
           <div className="mt-3 flex gap-3 *:flex-1 *:px-2 max-[359px]:text-[0.9375rem]">
-            <button type="button" onClick={take} className="btn">
+            <button type="button" onClick={take} data-tip="Copies the whole request, to paste anywhere you like." className="btn">
               {done ? "Copied" : "Copy request"}
             </button>
-            <Out href={LINKEDIN} name="LinkedIn" of="Satyam Nirala" className="" />
+            <Out href={LINKEDIN} name="LinkedIn" of="Satyam Nirala" tip={tips.linkedin} className="" />
           </div>
           <p aria-live="polite" className="mt-3 leading-snug text-pretty wrap-anywhere">
             {failed

@@ -1,17 +1,18 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { useLenis } from "lenis/react";
 import { gsap, ScrollTrigger } from "@/lib/gsap";
 import { Stamp } from "./case-files";
 
-// In order. Only confirmed dates are printed: an entry without one has a name on its label instead.
-const entries: { label: string; title: string | string[]; role?: string }[] = [
-  { label: "CSE + UI", title: "Computer Science student and UI designer" },
-  { label: "May 2026–Present", title: "IEEE Computer Society, FOT", role: "Outreach Lead" },
-  { label: "Jun 2026–Present", title: "Picapool" },
-  { label: "Nov 2026", title: "Nirala Labs started" },
-  { label: "Builds, 2026", title: ["DataPilot", "SoundLikeMe", "RouteWise"] },
-  { label: "Now", title: "Product\u2011minded builder" },
+// In order. Only confirmed dates are printed: an entry without one has a name on its label instead. `tip` is what Mr. Clock adds.
+const entries: { label: string; title: string | string[]; role?: string; tip: string }[] = [
+  { label: "CSE + UI", title: "Computer Science student and UI designer", tip: "Computer Science student and UI designer. I build the product and care how it feels to use." },
+  { label: "May 2026–Present", title: "IEEE Computer Society, FOT", role: "Outreach Lead", tip: "Satyam leads outreach for the IEEE Computer Society, FOT, since May 2026." },
+  { label: "Jun 2026–Present", title: "Picapool", tip: "Picapool, since June 2026. Only the name is on file here." },
+  { label: "Nov 2026", title: "Nirala Labs started", tip: "Nirala Labs began in November 2026: websites, WhatsApp agents and maintenance." },
+  { label: "Builds, 2026", title: ["DataPilot", "SoundLikeMe", "RouteWise"], tip: "Three builds from 2026. Each one has its own folder in Case Files." },
+  { label: "Now", title: "Product\u2011minded builder", tip: "This is today: thinking about the product first, then building it." },
 ];
 
 // how each tag hangs on desktop: how far below the cord, in svh, and how crooked, in degrees
@@ -29,8 +30,10 @@ const smooth = (p: number) => p * p * (3 - 2 * p);
 // scroll position. Without scripts or with reduced motion it is the finished list.
 export function Timeline({ roof }: { roof: React.ReactNode }) {
   const section = useRef<HTMLElement>(null);
+  const lenis = useLenis();
 
   useEffect(() => {
+    if (!lenis) return;
     const mm = gsap.matchMedia();
     mm.add({ rail: RAIL, moving: "(prefers-reduced-motion: no-preference)" }, ({ conditions }) => {
       const rail = conditions!.rail;
@@ -81,27 +84,36 @@ export function Timeline({ roof }: { roof: React.ReactNode }) {
       });
       draw(trigger);
 
-      return () => gsap.set([list, cord, stamp, ...tags, ...find("[data-lit]")], { clearProps: "all" });
+      // The rail only moves with the scroll, so Tab has to bring a tag along itself.
+      const reach = (e: FocusEvent) => {
+        const tag = e.target as HTMLElement;
+        if (!rail || !tag.matches("[data-tag]:focus-visible")) return;
+        const way = (marks[tags.indexOf(tag)] - marks[0]) / (marks.at(-1)! - marks[0]);
+        lenis.scrollTo(trigger.start + (trigger.end - trigger.start) * DONE * way, { immediate: true }); // the next Tab may come at any time
+      };
+      list.addEventListener("focusin", reach);
+
+      return () => {
+        list.removeEventListener("focusin", reach);
+        gsap.set([list, cord, stamp, ...tags, ...find("[data-lit]")], { clearProps: "all" });
+      };
     });
     return () => mm.revert();
-  }, []);
+  }, [lenis]);
 
   return (
     <section ref={section} id="timeline" className="pb-8 rail:h-[calc(300svh-3.25rem)] rail:pb-0">
       <div className="contents rail:sticky rail:top-13 rail:flex rail:h-[calc(100svh-3.25rem)] rail:flex-col">
-        {/* Where the tags are a list, Mr. Clock's ledge stays under the header and they slide in beneath it. */}
-        <div className="z-10 -mx-4 px-4 pt-24 sm:-mx-10 sm:px-10 lg:pt-34 strip:paper strip:sticky strip:top-22 strip:bg-cream strip:lg:top-13 rail:static">
-          {roof}
-        </div>
+        <div className="pt-24 lg:pt-34">{roof}</div>
 
         <div className="pt-6 lg:pt-7">
           <p className="font-mono text-sm font-semibold tracking-[0.06em] text-muted-brown">TIMELINE</p>
           <h2 className="mt-1 font-display text-4xl leading-[1.02] font-semibold tracking-[-0.02em] lg:text-5xl">The file so far.</h2>
         </div>
 
-        {/* Narrower on a phone lying on its side, where he floats down beside the tags. On desktop it is one layer,
+        {/* As a list it is narrow enough for Mr. Clock to float down beside the tags. On desktop it is one layer,
             or the tags' soft shadows are painted again on every frame. */}
-        <div data-rail className="relative mt-9 max-w-[26rem] motion-reduce:max-w-xl strip:max-w-xl rail:my-auto rail:w-max rail:max-w-none rail:pr-44 rail:will-change-transform">
+        <div data-rail className="relative mt-9 mr-(--lane) max-w-xl rail:my-auto rail:mr-0 rail:w-max rail:max-w-none rail:pr-44 rail:will-change-transform">
           {/* the cord: a pencilled line for the whole way, and the red thread that is pulled along it */}
           <div aria-hidden className="absolute inset-y-0 left-1.5 w-px bg-brown/35 rail:inset-x-[-50vw] rail:inset-y-auto rail:top-1.5 rail:h-px rail:w-auto" />
           <div aria-hidden className="absolute inset-y-0 left-0 w-3 overflow-clip rail:right-0 rail:bottom-auto rail:left-[-50vw] rail:h-3 rail:w-auto">
@@ -120,19 +132,19 @@ export function Timeline({ roof }: { roof: React.ReactNode }) {
   );
 }
 
-function Tag({ label, title, role }: (typeof entries)[number]) {
+function Tag({ label, title, role, tip }: (typeof entries)[number]) {
   const names = Array.isArray(title) ? title : null;
-  const type = "mt-3 font-display text-[clamp(1.375rem,6.6vw,1.625rem)] font-semibold tracking-[-0.02em] rail:text-[9.25cqw]";
+  const type = "mt-3 font-display text-[clamp(1.125rem,(100cqw-5.75rem)/7.6,1.625rem)] font-semibold tracking-[-0.02em] rail:text-[9.25cqw]";
 
   return (
-    <article data-tag className="relative origin-left pl-8 rail:origin-top rail:pt-(--drop) rail:pl-0">
+    <article data-tag data-tip={tip} tabIndex={0} className="relative origin-left pl-8 rail:origin-top rail:pt-(--drop) rail:pl-0">
       <div className="relative">
         <div className="folder-shadow absolute inset-0">
           <div className="tag card absolute inset-0 bg-[color-mix(in_oklab,var(--color-manila)_93%,var(--color-brown))]" />
         </div>
         <div data-lit className="tag card absolute inset-0 bg-[color-mix(in_oklab,var(--color-manila)_72%,var(--color-sheet))]" />
 
-        <div className="relative py-4 pr-5 pl-14 rail:px-7 rail:pt-13 rail:pb-8">
+        <div className="relative py-4 pr-3 pl-12 rail:px-7 rail:pt-13 rail:pb-8">
           <div className="border-b border-brown/35 pb-2 font-mono text-[0.8125rem] font-semibold">
             {label === "Now" ? <Stamp className="w-max -rotate-[4deg] text-[1.375rem]">{label}</Stamp> : <p>{label}</p>}
           </div>

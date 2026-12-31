@@ -7,9 +7,10 @@ const listeners = new Set<() => void>(); // every Sound On / Mute button
 let line = "";
 const saidAt = new Map<string, number>();
 
-export function setLine(next: string) {
+// `aloud` is false for a line he only goes back to.
+export function setLine(next: string, aloud = true) {
   line = next;
-  if (on && Date.now() - (saidAt.get(line) ?? -Infinity) > QUIET_MS) speak();
+  if (on && aloud && Date.now() - (saidAt.get(line) ?? -Infinity) > QUIET_MS) speak();
 }
 
 export const isOn = () => on;

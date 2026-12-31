@@ -4,10 +4,11 @@ import { useEffect, useRef } from "react";
 import { gsap } from "@/lib/gsap";
 import { Stamp } from "./case-files";
 
+// each with what Mr. Clock adds to it
 const lines = {
-  "What is being checked": "Whether a payment screenshot shown to a shop is real or fake. Fake ones cheat shops.",
-  "What is being built": "A dataset of 1,000–2,000 images, and an approach to detect the fakes.",
-  Status: "Not published yet, and no results to show.",
+  "What is being checked": ["Whether a payment screenshot shown to a shop is real or fake. Fake ones cheat shops.", "A shop is shown a picture and has to trust it. That is the gap being looked at."],
+  "What is being built": ["A dataset of 1,000–2,000 images, and an approach to detect the fakes.", "The pictures come first. Without enough of them, no approach can be tested fairly."],
+  Status: ["Not published yet, and no results to show.", "Still open. When there is nothing to show yet, I say so."],
 };
 
 // A reporter's pad, bound with a wire at the top. The scroll turns its cover up and over, then the stamp lands on the page.
@@ -51,8 +52,7 @@ export function Investigation() {
         <h2 className="mt-1 font-display text-4xl leading-[1.02] font-semibold tracking-[-0.02em] text-balance lg:text-5xl">One open investigation.</h2>
       </div>
 
-      {/* On desktop it leaves a free column on the right, where Mr. Clock floats down to the next section. */}
-      <article ref={pad} className="relative mx-auto mt-12 mb-20 max-w-[34rem] -rotate-[0.5deg] lg:mx-0 lg:mb-24 lg:w-[calc(100%-2*var(--clock))] lg:max-w-none">
+      <article ref={pad} tabIndex={0} data-tip="Can software tell a fake UPI payment screenshot from a real one? That is the question here." className="relative shelf:scroll-mt-26 mx-auto mt-12 mb-20 max-w-[34rem] -rotate-[0.5deg] lg:mx-0 lg:mb-24 lg:w-[calc(100%-2*var(--clock))] lg:max-w-none">
         <div className="card sheet-shadow absolute inset-0 translate-y-3 rounded-[3px] bg-manila" />
         <div className="paper sheet-shadow absolute inset-x-0.5 inset-y-0 translate-y-2 bg-sheet" />
         <div className="paper sheet-shadow absolute inset-x-0.5 inset-y-0 translate-y-1 bg-sheet" />
@@ -70,8 +70,8 @@ export function Investigation() {
             {/* the red line down the middle of a reporter's page */}
             <div className="absolute inset-y-0 left-[45%] w-px bg-maroon/35 max-lg:hidden" />
             <dl className="space-y-8 lg:pr-10 lg:pl-8">
-              {Object.entries(lines).map(([term, text]) => (
-                <div key={term}>
+              {Object.entries(lines).map(([term, [text, tip]]) => (
+                <div key={term} data-tip={tip}>
                   <dt className="font-mono text-[0.8125rem] leading-8 font-semibold text-muted-brown">{term}</dt>
                   <dd className="text-lg leading-8 text-pretty lg:text-xl lg:leading-8">{text}</dd>
                 </div>

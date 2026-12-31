@@ -15,7 +15,7 @@ const shades = [
   "color-mix(in oklab, var(--color-manila) 88%, var(--color-brown))",
 ];
 
-export function Folder({ tab, name, href }: { tab: number; name?: string; href?: string }) {
+export function Folder({ tab, name, href, tip }: { tab: number; name?: string; href?: string; tip?: string }) {
   const Label = href ? "a" : "span";
 
   return (
@@ -27,6 +27,7 @@ export function Folder({ tab, name, href }: { tab: number; name?: string; href?:
       {name && (
         <Label
           href={href}
+          data-tip={tip}
           style={{ left: `${(tab * 100) / 3}%` }}
           className="absolute top-0 flex aspect-[200/46] w-1/3 items-center justify-center font-mono text-[clamp(0.6875rem,3.1vw,0.875rem)] font-semibold decoration-2 underline-offset-4 [a&]:pointer-events-auto [a&]:after:absolute [a&]:after:inset-x-0 [a&]:after:-top-2 [a&]:after:-bottom-3 [a&]:hover:underline"
         >

@@ -303,22 +303,20 @@ export function CaseFiles() {
         </h2>
       </div>
 
-      <ul ref={list} className="relative z-2 mx-auto mt-10 grid max-w-[44rem] gap-y-14 pb-16 lg:mt-9 lg:max-w-none lg:grid-cols-3 lg:gap-x-7 lg:pb-20 xl:gap-x-10">
+      <ul ref={list} className="mx-auto mt-10 grid max-w-[44rem] gap-y-14 pb-16 lane:pr-(--lane) lg:mt-9 lg:max-w-none lg:grid-cols-3 lg:gap-x-7 lg:pb-20 xl:gap-x-10">
         {files.map((file, i) => (
           <li
             key={file.id}
             // The browser scrolls to where the folder is before the scroll deals it into its place, so Tab has to look once more.
-            // One too tall for the room under the header (7rem with both margins) shows its top.
-            onKeyUp={(e) => e.key === "Tab" && e.currentTarget.scrollIntoView({ block: e.currentTarget.offsetHeight > innerHeight - 112 ? "start" : "nearest" })}
-            className="@container relative scroll-my-3"
+            // One too tall for the room that is left under the header shows its top.
+            onKeyUp={(e) => {
+              if (e.key !== "Tab") return;
+              const { scrollMarginTop, scrollMarginBottom } = getComputedStyle(e.currentTarget);
+              const room = innerHeight - 88 - parseFloat(scrollMarginTop) - parseFloat(scrollMarginBottom);
+              e.currentTarget.scrollIntoView({ block: e.currentTarget.offsetHeight > room ? "start" : "nearest" });
+            }}
+            className="@container scroll-my-3 shelf:scroll-mt-24"
           >
-            {/* Mr. Clock sits on the edge of these on the way down: of both where the folders are stacked, of the last one on desktop */}
-            {i > 0 && (
-              <Perch
-                id={file.id}
-                className={`absolute right-[1%] bottom-[calc(100%-7.33cqw)] ${i === 1 ? "lg:hidden" : "lg:right-auto lg:bottom-[calc(100%-7.33cqw-0.5rem)] lg:left-[8%]"}`}
-              />
-            )}
             <div data-deal>
               <div className={tilts[i]}>
                 <Cover file={file} tab={i} onOpen={() => open(i)} />
@@ -408,7 +406,7 @@ export function CaseFiles() {
 
 function Cover({ file, tab, onOpen }: { file: CaseFile; tab: number; onOpen: () => void }) {
   return (
-    <article data-card className="relative h-full transition-[translate] duration-250 ease-[cubic-bezier(0.23,1,0.32,1)] hover:-translate-y-1.5">
+    <article data-card data-tip={file.tips.cover} className="relative h-full transition-[translate] duration-250 ease-[cubic-bezier(0.23,1,0.32,1)] hover:-translate-y-1.5">
       <div className="max-lg:hidden">
         <Folder tab={tab} name={file.name} />
       </div>
@@ -491,19 +489,21 @@ function OpenFolder({ file, away }: { file: CaseFile; away: boolean }) {
             <p className="mt-4 text-xl leading-snug font-bold text-pretty @[30rem]:mt-7">{file.outcome}</p>
             <p className="mt-2 text-[1.0625rem] leading-relaxed lg:text-base lg:leading-[1.55] text-pretty">{file.line}</p>
 
-            <h3 className="mt-7 font-display text-2xl font-semibold lg:mt-6">At a glance</h3>
-            <dl className="mt-2 border-t border-brown/25">
-              {Object.entries(glance).map(([term, detail]) => (
-                <div key={term} className="grid grid-cols-[5.25rem_1fr] gap-x-3 border-b border-brown/15 py-2 leading-snug lg:py-1.5 @[24rem]:grid-cols-[6.25rem_1fr]">
-                  <dt className="text-muted-brown">{term}</dt>
-                  <dd className="font-medium text-pretty">{detail}</dd>
-                </div>
-              ))}
-            </dl>
+            <div data-tip={file.tips.glance}>
+              <h3 className="mt-7 font-display text-2xl font-semibold lg:mt-6">At a glance</h3>
+              <dl className="mt-2 border-t border-brown/25">
+                {Object.entries(glance).map(([term, detail]) => (
+                  <div key={term} className="grid grid-cols-[5.25rem_1fr] gap-x-3 border-b border-brown/15 py-2 leading-snug lg:py-1.5 @[24rem]:grid-cols-[6.25rem_1fr]">
+                    <dt className="text-muted-brown">{term}</dt>
+                    <dd className="font-medium text-pretty">{detail}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
 
             <div className="mt-6 flex flex-wrap gap-3 lg:mt-5">
-              {file.demo && <Out href={file.demo} name="Live Demo" of={file.name} className="btn-primary" />}
-              {file.github && <Out href={file.github} name="GitHub" of={file.name} className={file.demo ? "" : "btn-primary"} />}
+              {file.demo && <Out href={file.demo} name="Live Demo" of={file.name} tip={file.tips.demo} className="btn-primary" />}
+              {file.github && <Out href={file.github} name="GitHub" of={file.name} tip={file.tips.github} className={file.demo ? "" : "btn-primary"} />}
             </div>
             {file.note && (
               <p className="mt-6 min-h-8 flex-1 bg-[repeating-linear-gradient(transparent_0_calc(2rem-1px),--alpha(var(--color-brown)/16%)_0_2rem)] font-mono text-[0.8125rem] leading-8 text-muted-brown max-lg:hidden">
@@ -522,27 +522,32 @@ function OpenFolder({ file, away }: { file: CaseFile; away: boolean }) {
           tabIndex={0} // it scrolls and has nothing else in it to reach with the keyboard
           role="region"
           aria-label={`${file.name} details`}
+          data-tip={file.tips.problem}
           className="px-10 pt-8 pb-10 lg:paper lg:sheet-shadow lg:absolute lg:inset-x-3.5 lg:top-[calc(7.33cqw+0.875rem)] lg:bottom-3.5 lg:left-2 lg:overflow-x-hidden lg:overflow-y-auto lg:bg-sheet lg:px-9 lg:pt-6 lg:pb-5"
         >
           <div data-ink>
             <h3 className="font-display text-2xl font-semibold">Problem</h3>
             <p className="mt-2 text-[1.0625rem] leading-relaxed lg:text-base lg:leading-[1.55] text-pretty">{file.problem}</p>
 
-            <h3 className="mt-7 font-display text-2xl font-semibold lg:mt-6">What Satyam built</h3>
-            {file.built.map((text) => (
-              <p key={text} className="mt-2 text-[1.0625rem] leading-relaxed lg:text-base lg:leading-[1.55] text-pretty">
-                {text}
-              </p>
-            ))}
-
-            <h3 className="mt-7 font-display text-2xl font-semibold lg:mt-6">Proof</h3>
-            <ul className="mt-2 list-[square] space-y-1.5 pl-5 text-[1.0625rem] leading-relaxed lg:text-base lg:leading-[1.55] marker:text-maroon">
-              {file.proof.map((text) => (
-                <li key={text}>{text}</li>
+            <div data-tip={file.tips.built}>
+              <h3 className="mt-7 font-display text-2xl font-semibold lg:mt-6">What Satyam built</h3>
+              {file.built.map((text) => (
+                <p key={text} className="mt-2 text-[1.0625rem] leading-relaxed lg:text-base lg:leading-[1.55] text-pretty">
+                  {text}
+                </p>
               ))}
-            </ul>
+            </div>
+
+            <div data-tip={file.tips.proof}>
+              <h3 className="mt-7 font-display text-2xl font-semibold lg:mt-6">Proof</h3>
+              <ul className="mt-2 list-[square] space-y-1.5 pl-5 text-[1.0625rem] leading-relaxed lg:text-base lg:leading-[1.55] marker:text-maroon">
+                {file.proof.map((text) => (
+                  <li key={text}>{text}</li>
+                ))}
+              </ul>
+            </div>
             {file.screen && (
-              <figure className="mt-5 max-w-[30rem]">
+              <figure data-tip={file.tips.screen} className="mt-5 max-w-[30rem]">
                 <Mount screen={file.screen} />
                 {file.detail && (
                   <div className="mt-3">
@@ -553,14 +558,16 @@ function OpenFolder({ file, away }: { file: CaseFile; away: boolean }) {
               </figure>
             )}
 
-            <h3 className="mt-7 font-display text-2xl font-semibold lg:mt-6">Stack</h3>
-            <ul className="mt-3 flex flex-wrap gap-2">
-              {file.stack.map((name) => (
-                <li key={name} className="rounded-[2px] border border-brown/35 px-2 py-0.5 font-mono text-[0.8125rem]">
-                  {name}
-                </li>
-              ))}
-            </ul>
+            <div data-tip={file.tips.stack}>
+              <h3 className="mt-7 font-display text-2xl font-semibold lg:mt-6">Stack</h3>
+              <ul className="mt-3 flex flex-wrap gap-2">
+                {file.stack.map((name) => (
+                  <li key={name} className="rounded-[2px] border border-brown/35 px-2 py-0.5 font-mono text-[0.8125rem]">
+                    {name}
+                  </li>
+                ))}
+              </ul>
+            </div>
           </div>
         </div>
       </div>
@@ -576,9 +583,9 @@ export function Stamp({ className, children }: { className: string; children: st
   );
 }
 
-export function Out({ href, name, of, className }: { href: string; name: string; of: string; className: string }) {
+export function Out({ href, name, of, tip, className }: { href: string; name: string; of: string; tip?: string; className: string }) {
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" className={`btn ${className}`}>
+    <a href={href} target="_blank" rel="noopener noreferrer" data-tip={tip} className={`btn ${className}`}>
       {name}
       <span className="sr-only">: {of}, opens in a new tab</span>
     </a>

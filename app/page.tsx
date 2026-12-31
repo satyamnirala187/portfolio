@@ -16,21 +16,20 @@ import { ServiceForms } from "./service-forms";
 import { SoundToggle } from "./sound-toggle";
 import { Timeline } from "./timeline";
 
-// id, heading, Mr. Clock's line, and how far across the section's top edge he sits on a phone and on desktop.
-// On phones that is far right, so his note fits beside him and not on the heading.
+// id, heading, Mr. Clock's line, and what he says about its link in the header
 const sections = [
-  ["case-files", "Case Files", "These are the case files. Open\u00a0one\u00a0folder.", 0.9, 0.76],
-  ["timeline", "Timeline", "Timeline, in order. Nirala Labs began in November 2026.", 0.98, 0.8],
-  ["service-forms", "Service Forms", "Nirala Labs services. Pick\u00a0a\u00a0form.", 1, 0.8],
-  ["notes", "Notes", "Investigation notes. Research in progress.", 0.96, 0.9],
-  ["request", "File a Request", "File a request. I’ll point you there.", 0.9, 0.9],
+  ["case-files", "Case Files", "These are the case files. Open\u00a0one\u00a0folder.", "Three tools Satyam built: DataPilot, SoundLikeMe and RouteWise."],
+  ["timeline", "Timeline", "Timeline, in order. Nirala Labs began in November 2026.", "Studies, IEEE, Picapool, Nirala Labs and the builds, in order."],
+  ["service-forms", "Service Forms", "Nirala Labs services. Pick\u00a0a\u00a0form.", "What Nirala Labs does: websites, WhatsApp agents and maintenance."],
+  ["notes", "Notes", "Investigation notes. Research in progress.", "One open investigation: telling fake payment screenshots from real ones."],
+  ["request", "File a Request", "File a request. I’ll point you there.", "Tell Satyam what you need. The form writes the email, and you send it."],
 ] as const;
+const [[, , , aboutFiles], [, , , aboutTimeline], , , [, , , aboutRequest]] = sections;
 
 const content = { "case-files": <CaseFiles />, "service-forms": <ServiceForms />, notes: <Investigation />, request: <Request /> };
 
-// Where these sections are one column his ledge stays under the header, so he never floats over what there is to read.
-// Over the form it does on desktop too: he is there to point at it until the page ends.
-const stays = "z-10 -mx-4 px-4 sm:-mx-10 sm:px-10 strip:max-lg:paper strip:max-lg:sticky strip:max-lg:top-22 strip:max-lg:bg-cream";
+// Under the header only what he and a two-line note need of it is left, the rest slides behind.
+const shelf = "shelf:paper shelf:sticky shelf:top-18 shelf:z-10 shelf:-mx-4 shelf:bg-cream shelf:px-4";
 
 // Plays the opening once per session, never for reduced motion or deep links.
 // The timeout reveals the page anyway if the app's JavaScript is slow or fails.
@@ -66,17 +65,18 @@ export default function Home() {
       <div id="page" className="overflow-x-clip">
         <header className="paper sticky top-0 z-40 border-b border-brown/25 bg-cream">
           <div className="mx-auto flex max-w-[90rem] flex-wrap items-center gap-x-3 px-4 max-[359px]:gap-x-2 sm:gap-x-6 sm:px-10 lg:py-1">
-            <a href="#home" className="mr-auto flex min-h-11 items-center font-display text-[1.0625rem] font-semibold max-[359px]:text-[0.9375rem] sm:text-xl">
+            <a href="#home" data-tip="Back to the top, where I start the day." className="mr-auto flex min-h-11 items-center font-display text-[1.0625rem] font-semibold max-[359px]:text-[0.9375rem] sm:text-xl">
               Satyam Nirala
             </a>
             <nav
               aria-label="Main"
               className="order-last -mx-1.5 flex w-[calc(100%+0.75rem)] justify-between text-[0.8125rem] sm:text-sm lg:order-none lg:mr-2.5 lg:w-auto lg:gap-5 lg:text-[0.9375rem]"
             >
-              {sections.slice(0, 4).map(([id, title]) => (
+              {sections.slice(0, 4).map(([id, title, , tip]) => (
                 <a
                   key={id}
                   href={`#${id}`}
+                  data-tip={tip}
                   className="flex min-h-11 items-center px-1.5 decoration-maroon decoration-2 underline-offset-4 hover:underline"
                 >
                   {title}
@@ -86,6 +86,7 @@ export default function Home() {
             <SoundToggle />
             <a
               href="#request"
+              data-tip={aboutRequest}
               className="stamp relative px-2 py-1 text-[0.6875rem] after:absolute after:inset-x-0 after:-inset-y-2.5 tracking-wide transition-colors max-[359px]:px-1 max-[359px]:tracking-tight hover:bg-maroon hover:text-cream sm:px-3 sm:py-1.5 sm:text-xs"
             >
               File a Request
@@ -98,7 +99,7 @@ export default function Home() {
             id="home"
             className="grid gap-y-5 border-b border-brown/20 pt-4 pb-8 sm:gap-y-9 sm:pt-10 lg:grid-cols-[6.5rem_minmax(0,1fr)_minmax(0,1fr)] lg:gap-y-0 lg:py-0"
           >
-            <div className="lg:col-start-2 lg:border-l lg:border-maroon/35 lg:pt-16 lg:pb-11 lg:pl-8">
+            <div data-tip="Satyam designs the tools and writes the code too, so nothing gets lost in between." className="lg:col-start-2 lg:border-l lg:border-maroon/35 lg:pt-16 lg:pb-11 lg:pl-8">
               <h1
                 data-reveal
                 className="font-display text-[clamp(2.125rem,10.8vw,4.5rem)] leading-[0.92] font-semibold tracking-[-0.03em] lg:text-[clamp(2.75rem,8vw-2rem,5.5rem)]"
@@ -109,10 +110,10 @@ export default function Home() {
                 I design and build AI tools, and put them online.
               </p>
               <div data-reveal className="mt-4 flex gap-3 sm:mt-6 lg:mt-10">
-                <a href="#case-files" className="btn btn-primary flex-1 px-3 sm:flex-none sm:px-6">
+                <a href="#case-files" data-tip={aboutFiles} className="btn btn-primary flex-1 px-3 sm:flex-none sm:px-6">
                   Open Case Files
                 </a>
-                <a href="#timeline" className="btn flex-1 px-3 sm:flex-none sm:px-6">
+                <a href="#timeline" data-tip={aboutTimeline} className="btn flex-1 px-3 sm:flex-none sm:px-6">
                   View Timeline
                 </a>
               </div>
@@ -121,24 +122,24 @@ export default function Home() {
             {/* No transform or z-index on this wrapper: Mr. Clock has to rise above the opening overlay from here. */}
             <div className="relative lg:col-start-3 lg:mt-28 lg:mb-11">
               {/* Folders ignore the pointer so the see-through corner of one never blocks the tab behind it. */}
-              <div className="pointer-events-none relative z-2">
+              <div className="pointer-events-none relative">
                 <div data-folder className="absolute inset-x-0 top-0 bottom-3">
                   <div className="folder rotate-[-2.2deg]">
-                    <Folder tab={2} name="RouteWise" href="#case-files" />
+                    <Folder tab={2} name="RouteWise" href="#case-files" tip="RouteWise plans delivery rounds, one route per rider. Its folder is further down." />
                   </div>
                 </div>
                 <div data-folder className="absolute inset-x-0 top-5 bottom-1 lg:top-[1.625rem]">
                   <div className="folder rotate-[1.5deg]">
                     <div className="paper sheet-shadow absolute top-[9%] right-[-1.5%] bottom-[8%] left-[30%] rotate-[-2.6deg] bg-sheet" />
-                    <Folder tab={1} name="SoundLikeMe" href="#case-files" />
+                    <Folder tab={1} name="SoundLikeMe" href="#case-files" tip="SoundLikeMe drafts LinkedIn posts in your own voice. Its folder is further down." />
                   </div>
                 </div>
                 <div data-folder className="relative pt-10 lg:pt-[3.25rem]">
                   <div className="folder rotate-[-0.8deg]">
                     <div className="paper sheet-shadow absolute top-[9.5%] right-[-1%] bottom-[5%] left-[40%] rotate-[1.8deg] bg-sheet" />
-                    <Folder tab={0} name="DataPilot" href="#case-files" />
+                    <Folder tab={0} name="DataPilot" href="#case-files" tip="DataPilot answers data questions in plain English. Its folder is further down." />
                     <div className="relative pt-[11.5%] pr-[6%] pb-[8%] pl-[15%] lg:pb-[7%]">
-                      <div data-paper className="pointer-events-auto">
+                      <div data-paper data-tip="Every folder has the problem, what was built, and proof you can check." className="pointer-events-auto">
                         <div className="paper sheet-shadow relative rotate-[1.6deg] bg-sheet px-[8%] pt-6 pb-[5%] lg:pt-9">
                           <Paperclip />
                           <h2 className="font-display text-[clamp(1.625rem,7.4vw,2.75rem)] leading-[0.98] font-semibold tracking-[-0.02em] lg:text-[clamp(1.75rem,3.1vw,2.875rem)]">
@@ -162,16 +163,18 @@ export default function Home() {
 
               </div>
 
-              {/* on a phone the row above is kept short enough for him to be on the first screen */}
-              <div className="-mt-4 max-lg:-mb-5 sm:max-lg:-mt-1 sm:max-lg:-mb-9 lg:absolute lg:bottom-[calc(100%-3.5rem)] lg:left-[17%] min-[75rem]:left-[15.5%]">
+              {/* He is at the start of his lane. On a phone the row above is kept short enough for him to be on the first screen. */}
+              <div className="-mt-4 -mr-(--out) flex justify-end max-lg:-mb-5 sm:max-lg:-mt-1 sm:max-lg:-mb-9 lg:absolute lg:right-0 lg:bottom-[calc(100%+0.25rem)] lg:mt-0">
                 <Perch id="home" says="Start with the case files.">
-                  <div data-clock className="pointer-events-none absolute z-30 w-(--clock) data-behind:not-has-focus-visible:z-1">
+                  {/* above all there is on the page, also the header: nothing may ever cover him */}
+                  <div data-clock className="pointer-events-none absolute z-45 w-(--clock)">
                     <span data-shadow className="absolute inset-0 origin-bottom">
                       <i className="absolute inset-x-[34%] -bottom-[2%] h-[6%] translate-x-[14%] rounded-[50%] bg-brown/30 blur-[2px]" />
                     </span>
                     <button
                       type="button"
                       data-clock-handle
+                      data-tip="Hi, I’m Mr. Clock. I keep Satyam’s work on time — point at anything and I’ll file it for you."
                       aria-label="Mr. Clock, your guide. Press Enter and he stands up or sits down. Move him with the arrow keys or drag him anywhere, then press Enter to send him back."
                       className="pointer-events-auto relative block w-full origin-[55%_98%] cursor-grab touch-none select-none [-webkit-touch-callout:none] active:cursor-grabbing"
                     >
@@ -195,14 +198,14 @@ export default function Home() {
                       data-bubble
                       className="absolute bottom-2 left-[calc(100%+0.75rem)] max-lg:in-[dialog]:max-w-[calc(100vw-11rem)] lg:bottom-18 lg:in-[dialog]:bottom-8"
                     >
-                      <span data-line>Start with the case files.</span>
+                      <span data-line aria-live="polite">Start with the case files.</span>
                     </Note>
                   </div>
                 </Perch>
               </div>
             </div>
 
-            <div className="flex justify-between gap-6 border-t border-brown/20 pt-6 text-[0.8125rem] leading-relaxed text-muted-brown lg:col-start-1 lg:row-start-1 lg:flex-col lg:border-0 lg:py-11">
+            <div data-tip="Satyam’s work is filed under three things: websites, agents and business tools." className="flex justify-between gap-6 border-t border-brown/20 pt-6 text-[0.8125rem] leading-relaxed text-muted-brown max-lg:pr-(--lane) lg:col-start-1 lg:row-start-1 lg:flex-col lg:border-0 lg:py-11">
               <p className="font-mono">File No. 001</p>
               <dl className="max-lg:text-right">
                 <dt className="font-mono">Filed under</dt>
@@ -213,12 +216,13 @@ export default function Home() {
             </div>
           </section>
 
-          {sections.map(([id, , says, phone, desk]) => {
-            const roof = <Roof id={id} says={says} phone={phone} desk={desk} />;
+          {sections.map(([id, , says]) => {
+            const roof = <Roof id={id} says={says} />;
             if (id === "timeline") return <Timeline key={id} roof={roof} />;
             return (
-              <section key={id} id={id} className="min-h-[75svh]">
-                <div className={`pt-24 lg:pt-34 ${id === "case-files" ? "" : id === "request" ? `${stays} strip:lg:paper strip:lg:sticky strip:lg:top-13 strip:lg:bg-cream` : stays}`}>{roof}</div>
+              // the scroll margin keeps whatever has the focus out from under the shelf
+              <section key={id} id={id} className="min-h-[75svh] shelf:[&_:is(a,button)]:scroll-mt-26">
+                <div className={`pt-24 lg:pt-34 ${shelf}`}>{roof}</div>
                 {content[id]}
               </section>
             );

@@ -17,6 +17,7 @@ export type CaseFile = {
   outcome: string; // the bold line on the cover
   line: string;
   says: string; // Mr. Clock, when this folder is open
+  tips: Record<"cover" | "glance" | "problem" | "built" | "proof" | "screen" | "stack", string> & { demo?: string; github?: string }; // and when he is asked about a part of it
   result: string;
   status: string;
   builtWith: string;
@@ -41,6 +42,17 @@ export const files: CaseFile[] = [
     outcome: "Version 1.0.0 is released, with a live demo.",
     line: "Ask a question in plain English. Get a chart, and the SQL behind it.",
     says: "DataPilot. Ask in English, get charts.",
+    tips: {
+      cover: "Ask in plain English, get a chart and its SQL. Version 1.0.0 is out, with a live demo.",
+      glance: "The short version: released in October 2026 and online, behind a login.",
+      problem: "The numbers sit in a database, and most people who need them do not write SQL.",
+      built: "It writes the query, checks that it only reads, then runs it. The SQL stays on show.",
+      proof: "You can check this yourself. The code and the first release are on GitHub.",
+      screen: "Real screens from the live app. The store and its numbers are made up.",
+      stack: "React in front, FastAPI and PostgreSQL behind, and SQLGlot to read the SQL.",
+      demo: "The live app. It asks for a login first.",
+      github: "All of the code, the v1.0.0 release and the 25 benchmark questions.",
+    },
     result: "First release, October 2026",
     status: "Online. The demo needs a login.",
     builtWith: "React, FastAPI and PostgreSQL",
@@ -75,6 +87,16 @@ export const files: CaseFile[] = [
     outcome: "Live. Nothing is posted without approval.",
     line: "LinkedIn posts that sound like you wrote them.",
     says: "SoundLikeMe. Your voice, approved by you.",
+    tips: {
+      cover: "It drafts LinkedIn posts from your own writing. Nothing goes out until you approve it.",
+      glance: "The short version: it is online, for one user so far.",
+      problem: "Posting often is hard. Posting often and still sounding like yourself is harder.",
+      built: "You bring the topic and the facts, it writes a draft. You edit and approve, then it posts.",
+      proof: "The app is online. Its code is private, so I will not send you to a GitHub page.",
+      screen: "The real compose screen, before anything is written.",
+      stack: "Next.js and TypeScript, with PostgreSQL behind and Gemini and Groq for the drafts.",
+      demo: "The live app. You will see its sign-in page, because it was made for one user.",
+    },
     result: "From a topic to an approved LinkedIn post",
     status: "Online, for one user. Visitors see a sign-in page.",
     builtWith: "Next.js, TypeScript and PostgreSQL",
@@ -105,6 +127,16 @@ export const files: CaseFile[] = [
     outcome: "Built, and tested on a real Android phone.",
     line: "Plans a delivery round and gives each rider a route.",
     says: "RouteWise. Routes, riders, status — filed.",
+    tips: {
+      cover: "Orders come in from Excel, a road route for each rider comes out. Tested on a real phone.",
+      glance: "The short version: it is built and tested with made-up orders, and not in real use yet.",
+      problem: "Every day someone decides who goes where, and has to know which stops are done.",
+      built: "Each rider gets a route on real roads. Once saved, it opens without a connection too.",
+      proof: "Tested on a real phone on 23 December 2026. The orders were made up, the phone was not.",
+      screen: "Real screens with made-up orders. On the phone, two changes wait for a connection.",
+      stack: "React and TypeScript in front, FastAPI and PostgreSQL behind.",
+      github: "The code and the test reports. There is no public demo of this one.",
+    },
     result: "From an Excel order list to a route per rider",
     status: "Deployed for synthetic-data testing. Not in real production use yet.",
     builtWith: "React, FastAPI and PostgreSQL",

@@ -34,12 +34,15 @@ export function Opening() {
       const release = () => {
         page.inert = false;
         lenis.start();
+        gsap.ticker.lagSmoothing(0); // as smooth-scroll.tsx has it
       };
       page.inert = true;
       lenis.stop();
+      gsap.ticker.lagSmoothing(40, 17); // after a late frame the scene goes on where it was, instead of skipping ahead
 
       // Mr. Clock is one element: he comes alive over the desk's centre box and flies back to his own place in the hero.
       const clock = document.querySelector("[data-clock]")!;
+      const pictures = [...clock.querySelectorAll("img")];
       const parts = [clock, "[data-clock-handle]", "[data-clock-body]", "[data-clock-arm]", "[data-shadow]"];
       const from = document.querySelector("[data-clock-start]")!.getBoundingClientRect();
       const to = clock.getBoundingClientRect();
@@ -51,11 +54,9 @@ export function Opening() {
       const draw = paperBits(document.querySelector("#opening canvas")!, from, ALIVE - 0.12);
 
       opening.current = gsap
-        .timeline()
+        .timeline({ paused: true })
         .set(clock, { zIndex: 60, x, y, scale: from.width / to.width, opacity: 0 })
         .set("[data-bubble], [data-shadow]", { opacity: 0 })
-        .fromTo("[data-ring]", { opacity: 0 }, { opacity: 0.4, duration: 0.8, ease: "sine.out" }, 0)
-        .to("[data-ring]", { rotation: 70, duration: 4, ease: "none" }, 0)
         .to(bits, { time: ALIVE, duration: ALIVE, ease: "none", onUpdate: () => draw(bits.time) }, 0)
 
         // the bits melt into him before he moves, so the two never part: a small hop, his shadow lands with his feet, and he waves
@@ -93,23 +94,35 @@ export function Opening() {
             gsap.set(parts, { clearProps: "all" });
             delete html.dataset.opening;
             release();
-            window.dispatchEvent(new Event("opening-done")); // guide.tsx takes over
           },
           [],
           LANDING,
         )
-        .from("#home [data-stamp]", { scale: 1.7, autoAlpha: 0, duration: 0.16, ease: "power3.in" }, LANDING);
+        .from("#home [data-stamp]", { scale: 1.7, autoAlpha: 0, duration: 0.16, ease: "power3.in" }, LANDING)
+        // guide.tsx takes over. It measures the whole page first, so not in the frame he lands in.
+        .call(() => window.dispatchEvent(new Event("opening-done")), [], LANDING + 0.2);
 
       // A page opened in a background tab waits there, so the opening is seen rather than skipped.
+      let ready = false;
       const holdWhenHidden = () => {
         if (!document.hidden) gsap.ticker.tick();
-        opening.current?.paused(document.hidden);
+        opening.current?.paused(document.hidden || !ready);
       };
-      if (document.hidden) opening.current.pause();
       document.addEventListener("visibilitychange", holdWhenHidden);
+
+      // It starts once nothing is left that could hold up a frame on the way: his pictures are decoded, the fonts are here,
+      // and the page has had a moment to finish starting. A slow connection does not keep it waiting for long.
+      const start = gsap.delayedCall(1, () => {
+        ready = true;
+        holdWhenHidden();
+      });
+      Promise.allSettled([document.fonts.ready, ...pictures.map((picture) => picture.decode())]).then(() => {
+        if (start.time() < 0.94) start.time(0.94);
+      });
 
       return () => {
         document.removeEventListener("visibilitychange", holdWhenHidden);
+        start.kill();
         release();
       };
     });
@@ -121,13 +134,13 @@ export function Opening() {
     <div id="opening" className="paper fixed inset-0 z-50 hidden place-items-center overflow-hidden bg-cream">
       <div data-desk className="relative h-[min(112vw,64svh,31rem)] w-[min(86vw,46rem)]">
         <div className="absolute inset-0 opacity-50">
-          <div className="absolute inset-0 rotate-[-3deg]">
+          <div className="absolute inset-0 rotate-[-3deg] animate-[file-in_0.8s_cubic-bezier(0.23,1,0.32,1)_both]">
             <Folder tab={2} />
           </div>
-          <div className="absolute inset-x-0 top-[7%] bottom-0 rotate-[2deg]">
+          <div className="absolute inset-x-0 top-[7%] bottom-0 rotate-[2deg] animate-[file-in_0.8s_0.06s_cubic-bezier(0.23,1,0.32,1)_both]">
             <Folder tab={1} />
           </div>
-          <div className="absolute inset-x-0 top-[14%] bottom-0">
+          <div className="absolute inset-x-0 top-[14%] bottom-0 animate-[file-in_0.8s_0.12s_cubic-bezier(0.23,1,0.32,1)_both]">
             <Folder tab={0} />
           </div>
         </div>
@@ -136,7 +149,7 @@ export function Opening() {
             data-ring
             viewBox="0 0 200 200"
             fill="none"
-            className="absolute top-[40%] left-[54%] size-[118%] -translate-1/2 stroke-brown opacity-0"
+            className="absolute top-[40%] left-[54%] size-[118%] -translate-1/2 animate-[ring-in_0.8s_0.3s_ease-out_backwards,ring-turn_20s_linear_infinite] stroke-brown opacity-40"
           >
             <circle cx="100" cy="100" r="94" pathLength="60" strokeWidth="5" strokeDasharray="0.12 0.88" opacity="0.45" />
             <circle cx="100" cy="100" r="92" pathLength="12" strokeWidth="11" strokeDasharray="0.05 0.95" className="stroke-maroon" />

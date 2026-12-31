@@ -3,11 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import { gsap } from "@/lib/gsap";
 import { Stamp } from "./case-files";
-import { Perch } from "./perch";
 
+// `tip` is what Mr. Clock adds to it
 const forms = [
   {
     name: "Website",
+    tip: "Designed and built for phone and desktop, with content that can change later.",
     line: "A dynamic website for your business.",
     who: "Businesses that need a site of their own",
     includes: ["Design and build", "Content that can change", "Phone and desktop"],
@@ -15,12 +16,14 @@ const forms = [
   },
   {
     name: "WhatsApp Agent",
+    tip: "Customers write where they already are, and the agent takes the request.",
     line: "A WhatsApp agent that answers and takes requests.",
     who: "Businesses whose customers write on WhatsApp",
     includes: ["Answers messages", "Takes requests", "Works inside WhatsApp"],
   },
   {
     name: "Maintenance",
+    tip: "For something that is already running: updates, fixes and small improvements.",
     line: "Updates, fixes and small improvements, handled.",
     who: "Websites and agents already in use",
     includes: ["Updates", "Fixes", "Small improvements"],
@@ -67,19 +70,17 @@ export function ServiceForms() {
         </h2>
       </div>
 
-      <ul ref={list} className="relative z-2 mx-auto mt-10 grid max-w-[30rem] gap-y-12 pb-16 lg:mt-9 lg:max-w-none lg:grid-cols-3 lg:gap-x-7 lg:pb-20 xl:gap-x-10">
+      <ul ref={list} className="mx-auto mt-10 grid max-w-[30rem] gap-y-12 pb-16 lg:mt-9 lg:max-w-none lg:grid-cols-3 lg:gap-x-7 lg:pr-(--lane) lg:pb-20 xl:gap-x-10">
         {forms.map((form, i) => (
           <li
             key={form.name}
+            data-tip={form.tip}
             onPointerEnter={(e) => e.pointerType !== "touch" && pick(i)}
             onPointerLeave={(e) => e.pointerType !== "touch" && drop(i)}
             onClick={() => pick(i)}
             onFocus={(e) => e.target.matches(":focus-visible") && pick(i)}
             onBlur={() => drop(i)}
-            className="relative"
           >
-            {/* on desktop Mr. Clock also sits on the last slip, with his legs over its empty margin */}
-            {i === 2 && <Perch id="slip" className="absolute bottom-[calc(100%-0.5rem)] left-0 max-lg:hidden" />}
             <div data-slip>
               <div className={tilts[i]}>
                 <Slip {...form} no={i + 1} approved={i === picked} />
@@ -141,7 +142,7 @@ function Slip({ no, name, line, who, includes, past, approved }: (typeof forms)[
             <div className={row}>
               <dt>Past work</dt>
               <dd>
-                <a href="#case-files" className="-my-2.5 inline-block py-2.5 font-semibold underline decoration-maroon decoration-2 underline-offset-4 hover:text-maroon">
+                <a href="#case-files" data-tip="Past work: DataPilot, SoundLikeMe and RouteWise, up in Case Files." className="-my-2.5 inline-block py-2.5 font-semibold underline decoration-maroon decoration-2 underline-offset-4 hover:text-maroon">
                   Three web apps in Case Files
                 </a>
               </dd>
@@ -150,7 +151,12 @@ function Slip({ no, name, line, who, includes, past, approved }: (typeof forms)[
         </dl>
         {/* the stub, to tear off and send in */}
         <div className="border-t-2 border-dashed border-brown/30 py-4 pr-4 pl-[6.375rem]">
-          <a href="#request" onClick={() => window.dispatchEvent(new CustomEvent("request", { detail: name }))} className="btn w-full">
+          <a
+            href="#request"
+            data-tip={`Takes you to the form, with ${name} already ticked.`}
+            onClick={() => window.dispatchEvent(new CustomEvent("request", { detail: name }))}
+            className="btn w-full"
+          >
             File a Request
             <span className="sr-only">: {name}</span>
           </a>

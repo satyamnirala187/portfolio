@@ -132,15 +132,14 @@ const shape = `
 
 const paper = { c: "#FFF6E8", m: "#E8C99B", o: "#E07A2F", r: "#8E1F2F", u: "#6B4A3A", b: "#2B160F" };
 
-// starts and stops gently, with a longer tail at the end
-const glide = (q: number) => 1 - (1 - q * q * (3 - 2 * q)) ** 1.6;
+// On the move at once, never in a rush, and a long gentle stop
+const glide = (q: number) => 1 - (1 - q ** 1.35) ** 2;
 
 // Returns draw(seconds). Every bit follows one unbroken spiral, from beyond the edge of the screen to its own place in
 // `box`, all home by `end`. One canvas, because thousands of moving elements would drop frames.
 export function paperBits(canvas: HTMLCanvasElement, box: DOMRect, end: number) {
   const { random, hypot, atan2, cos, sin, PI } = Math;
   const [width, height] = [canvas.clientWidth, canvas.clientHeight];
-  const step = width < 640 ? 2 : 1; // a quarter of the bits on phones
   const rows = shape
     .trim()
     .split("\n")
@@ -149,35 +148,31 @@ export function paperBits(canvas: HTMLCanvasElement, box: DOMRect, end: number) 
   const [midX, midY] = [box.x + box.width / 2, box.y + box.height / 2];
   const edge = hypot(width, height) / 2;
 
-  const piles = Object.entries(paper).map(([ink, color]) => {
-    const bits = [];
-    for (let r = 0; r < rows.length; r += step) {
-      for (let c = 0; c < rows[r].length; c += step) {
-        if (rows[r][c] !== ink) continue;
-        const [x, y] = [(c + step / 2) * cell - box.width / 2, (r + step / 2) * cell - box.height / 2];
-        const wait = random() * 0.4;
-        bits.push({
-          radius: hypot(x, y),
-          angle: atan2(y, x),
-          far: edge * (0.75 + 0.6 * random()),
-          sweep: 1.3 + 0.9 * random(),
-          sway: random() * 2 * PI,
-          grow: random() - 0.35,
-          wait,
-          length: (end - wait) * (0.86 + 0.14 * random()),
-        });
+  const cut = (step: number) =>
+    Object.entries(paper).map(([ink, color]) => {
+      const bits = [];
+      for (let r = 0; r < rows.length; r += step) {
+        for (let c = 0; c < rows[r].length; c += step) {
+          if (rows[r][c] !== ink) continue;
+          const [x, y] = [(c + step / 2) * cell - box.width / 2, (r + step / 2) * cell - box.height / 2];
+          const wait = random() * 0.4;
+          bits.push({
+            radius: hypot(x, y),
+            angle: atan2(y, x),
+            far: edge * (0.75 + 0.6 * random()),
+            sweep: 1.3 + 0.9 * random(),
+            sway: random() * 2 * PI,
+            grow: random() - 0.35,
+            wait,
+            length: (end - wait) * (0.86 + 0.14 * random()),
+          });
+        }
       }
-    }
-    return { color, bits };
-  });
+      return { color, bits };
+    });
 
-  const scale = Math.min(devicePixelRatio, 2);
-  canvas.width = width * scale;
-  canvas.height = height * scale;
   const pen = canvas.getContext("2d")!;
-  pen.scale(scale, scale);
-
-  return (time: number) => {
+  const draw = (time: number, step: number, piles: ReturnType<typeof cut>) => {
     pen.clearRect(0, 0, width, height);
     for (const { color, bits } of piles) {
       pen.fillStyle = color;
@@ -196,4 +191,22 @@ export function paperBits(canvas: HTMLCanvasElement, box: DOMRect, end: number) 
       }
     }
   };
+  const size = (scale: number) => {
+    canvas.width = width * scale;
+    canvas.height = height * scale;
+    pen.scale(scale, scale);
+  };
+
+  // A quarter of the bits on phones, and on a computer that needs too much of a frame for all of them.
+  if (width >= 640 && (navigator.hardwareConcurrency ?? 8) > 4) {
+    const piles = cut(1);
+    size(Math.min(devicePixelRatio, 2));
+    draw(0, 1, piles); // the first time is slower than all that follow
+    const from = performance.now();
+    draw(0, 1, piles);
+    if (performance.now() - from < 4) return (time: number) => draw(time, 1, piles);
+  }
+  const piles = cut(2);
+  size(Math.min(devicePixelRatio, width < 640 ? 2 : 1.5));
+  return (time: number) => draw(time, 2, piles);
 }

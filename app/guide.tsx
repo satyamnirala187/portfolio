@@ -22,6 +22,7 @@ const quiet = { arm: [0], lean: [0] };
 const GAP = 12; // between him and his note
 const EDGE = 8; // kept clear at the sides of the screen
 const HEADROOM = 8; // between the header and him when his seat has to leave
+const TEXT = ":is(h1, h2, h3, p, a, dt, dd, li, label, input, textarea, figcaption)"; // what his note stays off
 const LEGS = 0.21; // how much of his height is legs: he sinks by this much to sit down
 const HANG = 1.3; // toes down, his legs reach further than when he stands on them
 const arrows: Record<string, [number, number]> = { ArrowLeft: [-24, 0], ArrowRight: [24, 0], ArrowUp: [0, -24], ArrowDown: [0, 24] };
@@ -43,11 +44,20 @@ type Held = Point & { section: number; since: number; joined: number; target: nu
 
 type Visit = { seat: HTMLElement; line: string; hit: number };
 
+// What the visitor points at, taps or tabs to: the closest thing he has something to say about.
+const about = (el: EventTarget | null) => (el instanceof Element ? el.closest<HTMLElement>("[data-tip]") : null) ?? undefined;
+const focused = () => (document.activeElement?.matches(":focus-visible") ? about(document.activeElement) : undefined);
+
+// how much of the boxes a w by h note at x, y lies over
+const covers = (boxes: DOMRect[], x: number, y: number, w: number, h: number, from: number) =>
+  boxes.reduce((sum, { left, right, top, bottom }) => sum + Math.max(0, Math.min(right, x + w) - Math.max(left, x)) * Math.max(0, Math.min(bottom, y + h) - Math.max(top, y, from)), 0);
+
 // Mr. Clock sits on the top edge of every section, in its empty [data-perch], and rides along with the page. When his seat
-// reaches the header he floats down to the next one, and the scroll position alone decides where on the way he is.
+// reaches the header he floats down his lane to the next one, and the scroll position alone decides where on the way he is.
 // A nav click takes him straight to the target, and dragging holds him in place until the next seat scrolls in.
 // Put down on an edge, he sits there, and that spot is his seat on it from then on. An open case file (case-files.tsx)
 // calls him over with a "folder" event, and a service form (service-forms.tsx) has him stamp with a "stamp" event.
+// Asked about anything with a [data-tip], he points at it and his note says that instead.
 export function Guide() {
   const lenis = useLenis();
 
@@ -80,7 +90,8 @@ export function Guide() {
       let sink = 0; // LEGS in pixels
       let lastScroll = 0;
       let loose: boolean | undefined;
-      let hidden = false; // behind the papers
+      let asked: HTMLElement | undefined; // what he is talking about now
+      let wanted: HTMLElement | undefined; // what he is asked about
       let held: Held | undefined;
       let origin: Point = { x: 0, y: 0 }; // where the stylesheet puts him on the page
       const moved = new Map<HTMLElement, number>(); // seats the visitor chose, 0 to 1 along their edge
@@ -113,22 +124,23 @@ export function Guide() {
           const stuck = sticky ? top - parseFloat(getComputedStyle(part).top) : 0;
           const y = sticky ? top + box.y - part.getBoundingClientRect().y : box.y + window.scrollY;
           const edge = perch.parentElement!.getBoundingClientRect();
-          const [from, to] = [edge.left, edge.right - box.width];
+          const [from, to] = [edge.left, Math.max(box.x, edge.right - box.width)];
           const x = moved.has(perch) ? mix(from, to, moved.get(perch)!) : box.x;
           if (!stops.length) origin = { x: box.x, y };
           const last = stops.at(-1);
           const before = last?.at ?? -1;
-          const met = Math.max(before + 1, Math.min(max, y - screen.top - HEADROOM)); // his seat would reach the header here
+          const met = Math.max(before + 1, Math.min(max, y - roof())); // his seat would reach the header here
           const there = sticky ? Math.min(met, stuck) : met;
           const ride = Math.min(screen.height * 0.45, (there - before) * 0.55);
-          // no flight is a dash: a long way down lands later, and a long way sideways sets off sooner
+          // no flight is a dash: a long way down lands later
           const land = last ? Math.min(there, Math.max(there - ride, before + (y - last.y - last.held) / 2)) : there - ride;
-          if (last) last.at = clamp(Math.max(0, last.land), last.at, land - 1.2 * Math.abs(x - last.x));
           stops.push({ x, y, at: Math.min(max, met + held), land, link: clamp(0, max, top - padding), stuck, held, from, to, perch });
         });
         if (held) Object.assign(held, inside(held));
       };
 
+      // As high as he goes on the way. Sitting, he is lower than the box of his picture.
+      const roof = () => screen.top + HEADROOM - sink;
       const carried = ({ stuck, held }: Stop, scroll: number) => clamp(0, held, scroll - stuck);
       const height = (stop: Stop, scroll: number) => stop.y + carried(stop, scroll) - scroll; // of a seat, on the screen
 
@@ -140,19 +152,20 @@ export function Guide() {
 
       // Where he is on the screen at a scroll position. On his way he starts and ends at the page's own speed, so he
       // lifts off one seat and settles on the next without a jolt.
+      // With reduced motion he is on the next seat at once. After the last one he waits under the header.
       const curve = (scroll: number) => {
         const i = Math.max(0, stops.findLastIndex((stop) => scroll >= stop.at));
         const [a, b] = [stops[i], stops[i + 1] ?? stops[i]];
         let p = a === b ? 0 : clamp(0, 1, (scroll - a.at) / (b.land - a.at));
-        if (still) p = p > 0.3 ? 1 : 0;
-        const near = p < 0.5 ? i : i + 1;
+        if (still) p = p > 0 ? 1 : 0;
+        const near = p < 0.5 || (still && height(b, scroll) > screen.height) ? i : i + 1;
         const ride = carried(stops[near], scroll);
+        const y = mix(height(a, scroll), height(b, scroll), smooth(p));
         return {
           x: mix(a.x, b.x, smooth(p)),
-          y: mix(height(a, scroll), height(b, scroll), smooth(p)),
+          y: Math.max(roof(), y),
           near,
-          seated: p === 0 || p === 1,
-          behind: p > 0 && p < 1 && Math.abs(height(b, scroll) - mix(height(a, scroll), height(b, scroll), smooth(p))) > clock.offsetHeight,
+          seated: (p === 0 || p === 1) && y > roof() - 1,
           stuck: ride > 0 && ride < stops[near].held,
         };
       };
@@ -165,11 +178,11 @@ export function Guide() {
       const place = () => {
         const scroll = trigger!.progress * trigger!.end;
         const velocity = trigger!.getVelocity();
-        const on = visit ? { ...visit.seat.getBoundingClientRect().toJSON(), near, seated: true, behind: false, stuck: true } : curve(scroll);
+        const on = visit ? { ...visit.seat.getBoundingClientRect().toJSON(), near, seated: true, stuck: true } : curve(scroll);
         const away = clock.parentElement !== home;
         // Sitting, he belongs to the page, and on his way or on a sticky seat to the screen. Phones scroll ahead of
         // scripts, so whichever he is attached to is the one he cannot shake against.
-        let [x, y, free] = [on.x, on.y, away || (!still && (!on.seated || on.stuck))];
+        let [x, y, free] = [on.x, on.y, away || !on.seated || on.stuck];
         let sits = on.seated;
         near = on.near;
 
@@ -236,9 +249,6 @@ export function Guide() {
           loose = free;
           Object.assign(clock.style, free ? { position: "fixed", left: "0", top: "0" } : { position: "", left: "", top: "" });
         }
-        // On his way down he slips behind the folders and forms instead of over what is written on them.
-        const behind = on.behind && !held && !jump && !grab;
-        if (behind !== hidden) clock.toggleAttribute("data-behind", (hidden = behind));
         gsap.set(clock, free ? { x, y } : { x: x - origin.x, y: y + scroll - origin.y });
 
         const across = scroll === lastScroll ? 0 : ((x - at.x) / (scroll - lastScroll)) * velocity;
@@ -248,8 +258,16 @@ export function Guide() {
         at = { x, y };
         bob?.paused(y > screen.height || y + sink / LEGS < 0); // nobody sees him there
 
+        // What he was asked about has scrolled away from the pointer. Tab scrolls by itself, so what has the focus stays.
+        if (asked && Math.abs(velocity) > 60 && asked !== focused()) {
+          asked = undefined;
+          if (wanted !== focused()) wanted = undefined;
+          hide();
+          if (!still) rest.restart(true);
+        }
+
         if (still) {
-          if (here() !== said && !grab) settle();
+          if ((here() !== said || (tipped && !asked)) && !grab) settle();
           return;
         }
         if (grab) return;
@@ -267,11 +285,13 @@ export function Guide() {
           rest.restart(true);
         }
         if (shown) {
-          const spot = spots().find((spot) => spot.side === side);
-          if (speed > 900 || here() !== said || !spot || !(seated || held)) hide();
+          const spot = places()[pick];
+          // on a shelf the page slides in below him, and under the end of a long note
+          const over = on.stuck && !visit && !held && spot?.y + note.offsetHeight > y + clock.offsetHeight;
+          if (speed > (tipped || over ? 60 : 900) || here() !== said || !spot?.fits || !(seated || held)) hide();
           else {
-            noteX(spot.x - clamp(-12, 12, across / 60));
-            noteY(spot.y);
+            noteX(spot.x - at.x - note.offsetLeft - clamp(-12, 12, across / 60));
+            noteY(spot.y - at.y - note.offsetTop);
           }
         }
       };
@@ -329,22 +349,33 @@ export function Guide() {
           .to(body, { rotation: 0, scaleX: 1, scaleY: 1, duration: 0.4, ease: "sine.inOut" }, 0);
       };
 
+      // His hand reaches for the nearest point of what he is asked about, and he leans that way.
+      const aim = (el: HTMLElement) => {
+        const box = el.getBoundingClientRect();
+        const [x, y] = [at.x + clock.offsetWidth * 0.23, at.y + clock.offsetHeight * 0.47];
+        const [across, down] = [clamp(box.left, box.right, x) - x, clamp(Math.max(screen.top, box.top), box.bottom, y) - y];
+        const turn = (Math.atan2(down, across) * 180) / Math.PI + 122; // his raised hand is at -122 degrees
+        return { arm: [clamp(-104, 34, turn > 110 ? turn - 360 : turn)], lean: [clamp(-4, 4, (box.x + box.width / 2 - x) / 120)] };
+      };
+      const pose = () =>
+        asked === handle ? wave : asked ? aim(asked) : (poses[visit ? "folder" : stops[here()].perch.dataset.perch!] ?? quiet);
+
       const settle = () => {
-        const pose = poses[visit ? "folder" : stops[here()].perch.dataset.perch!] ?? quiet;
+        const { arm: hand, lean } = pose();
         const begin = visit ? 0 : 0.1;
         const squash = impact;
         flying = false;
         impact = 0;
         if (still) {
-          gsap.set(arm, { rotation: pose.arm.at(-1) });
-          gsap.set(body, { rotation: pose.lean.at(-1) });
+          gsap.set(arm, { rotation: hand.at(-1) });
+          gsap.set(body, { rotation: lean.at(-1) });
         } else {
           float(0, 0);
           const land = perform()
             .to(body, { scaleX: 1 + 0.05 * squash, scaleY: 1 - 0.09 * squash, duration: 0.09, ease: "power2.out" }, 0.08)
             .to(body, { scaleX: 1, scaleY: 1, duration: 0.24, ease: "power2.out" });
-          pose.arm.forEach((rotation, i) => land.to(arm, { rotation, duration: 0.32, ease: "sine.inOut" }, begin + i * 0.32));
-          pose.lean.forEach((rotation, i) => land.to(body, { rotation, duration: 0.32, ease: "sine.inOut" }, begin + i * 0.32));
+          hand.forEach((rotation, i) => land.to(arm, { rotation, duration: 0.32, ease: "sine.inOut" }, begin + i * 0.32));
+          lean.forEach((rotation, i) => land.to(body, { rotation, duration: 0.32, ease: "sine.inOut" }, begin + i * 0.32));
         }
         say();
       };
@@ -352,6 +383,7 @@ export function Guide() {
         .delayedCall(0.1, () => {
           if (grab) float(1, 0);
           else if (blow?.isActive()) rest.restart(true); // the page can be scrolling while he stamps
+          else if (held?.joined && !back?.isActive()) rejoin(0.5); // stopped halfway back from where he was put, he finishes it
           else if (!jump) settle(); // a late frame on the way must not introduce a section he is only passing
         })
         .pause();
@@ -359,35 +391,54 @@ export function Guide() {
       // --- his note
 
       let shown = false;
+      let tipped = false; // it is about what he was asked
       let said = -1;
-      let side = "";
+      let pick = 0; // which of its places it is at
       const noteX = gsap.quickTo(note, "x", { duration: 0.3, ease: "power3.out" });
       const noteY = gsap.quickTo(note, "y", { duration: 0.3, ease: "power3.out" });
 
-      // Where his note fits beside him, best place first. Offsets are from where the stylesheet puts it.
-      const spots = () => {
-        const { offsetWidth: w, offsetHeight: h, offsetLeft, offsetTop } = note;
+      // Where his note can be on the screen: beside him, over him or under him. Asked about something, it can also slide up
+      // and down beside him, to get off what he is asked about.
+      const places = (slide = false) => {
+        const { offsetWidth: w, offsetHeight: h, offsetTop } = note;
         const [cw, ch] = [clock.offsetWidth, clock.offsetHeight];
-        if (!visit && at.y + ch / 2 < screen.top) return []; // the last seat can scroll away behind the header with him
         const top = (visit ? 0 : screen.top) + EDGE;
         const floor = Math.max(screen.height - EDGE, at.y + ch); // he can start below the fold on a short phone
-        const level = clamp(top, floor - h, at.y + offsetTop) - at.y - offsetTop;
-        const centre = clamp(EDGE, screen.width - w - EDGE, at.x + (cw - w) / 2) - at.x - offsetLeft;
-        return [
-          { side: "right", x: cw + GAP - offsetLeft, y: level, fits: !visit && at.x + cw + GAP + w <= screen.width - EDGE }, // in an open folder the × is there
-          { side: "left", x: -GAP - w - offsetLeft, y: level, fits: at.x - GAP - w >= EDGE },
-          { side: "above", x: centre, y: -2 * GAP - h - offsetTop, fits: at.y - 2 * GAP - h >= top }, // twice the gap, because he floats upwards
-          { side: "below", x: centre, y: ch + GAP - offsetTop, fits: visit || at.y + ch + GAP + h <= screen.height - EDGE },
-        ].filter(({ fits }) => fits);
+        const level = clamp(top, Math.max(top, floor - h), at.y + offsetTop);
+        const [right, left] = [at.x + cw + GAP, at.x - GAP - w];
+        const centre = clamp(EDGE, screen.width - w - EDGE, at.x + (cw - w) / 2);
+        const all = [
+          [visit ? screen.width : right, level], // in an open folder the × is there
+          [left, level],
+          [centre, at.y - 2 * GAP - h], // twice the gap, because he floats upwards
+          [centre, at.y + ch + GAP],
+        ];
+        if (slide) for (let y = Math.max(top, at.y - h); y < Math.min(floor - h, at.y + ch); y += 8) all.push([left, y], [right, y]); // never out of his reach
+        return all.map(([x, y]) => ({ x, y, fits: x >= EDGE && x + w <= screen.width - EDGE && y >= top && y + h <= floor }));
       };
 
-      // Nothing to read or press is under it there.
-      const clear = ({ x, y }: Point) => {
-        const [left, top] = [at.x + note.offsetLeft + x, at.y + note.offsetTop + y];
-        return gsap.utils.toArray<HTMLElement>("#page :is(main, footer) :is(h1, h2, h3, p, a, button, dt, dd, label, input, textarea)").every((el) => {
-          const box = el.getBoundingClientRect();
-          return clock.contains(el) || box.right <= left || box.left >= left + note.offsetWidth || box.bottom <= top || box.top >= top + note.offsetHeight;
+      // of every line of text, because a heading is as wide as its section, and of every control
+      const range = document.createRange();
+      const boxes = (root: Element) =>
+        gsap.utils.toArray<HTMLElement>(TEXT, root).flatMap((el) => {
+          if (clock.contains(el)) return [];
+          if (el.matches("a, input, textarea")) return el.getBoundingClientRect();
+          range.selectNodeContents(el);
+          return [...range.getClientRects()];
         });
+
+      // The first place where it is over nothing there is to read or press. Asked about something it always finds one: over
+      // that itself only if there is no other way, and over as little of the rest as possible.
+      const choose = () => {
+        if (!visit && at.y + clock.offsetHeight / 2 < screen.top) return -1; // the last seat can scroll away behind the header with him
+        const spots = places(!!asked);
+        const { offsetWidth: w, offsetHeight: h } = note;
+        const edge = seated ? at.y + clock.offsetHeight : screen.top; // the space above every edge is kept free for it
+        const rest = boxes(find(visit ? "dialog" : "#page"));
+        if (!asked) return spots.findIndex(({ x, y, fits }) => fits && (visit || ((seated || held) && !covers(rest, x, y, w, h, edge))));
+        const own = asked.matches(`${TEXT}, button`) ? [asked.getBoundingClientRect()] : boxes(asked);
+        const cost = spots.map(({ x, y, fits }) => (fits ? 100 * covers(own, x, y, w, h, 0) + 4 * covers(rest, x, y, w, h, edge) + 20 * Math.abs(y - spots[0].y) : Infinity));
+        return cost.indexOf(Math.min(...cost));
       };
 
       const hide = () => {
@@ -396,25 +447,56 @@ export function Guide() {
       };
 
       const say = () => {
+        const news = !!asked || said !== here(); // he does not say a line again because the pointer has left
         said = here();
-        const line = visit?.line ?? stops[said].perch.dataset.says;
+        tipped = !!asked;
+        const line = asked?.dataset.tip ?? visit?.line ?? stops[said].perch.dataset.says;
         if (!line) return hide();
-        text.textContent = line;
-        setLine(line);
-        // The space above every edge is kept free for it, but not below. On his way down it would cover what he passes.
-        const spot = seated || held || visit ? spots().find((spot) => visit || (seated && spot.side !== "below") || clear(spot)) : undefined;
+        if (text.textContent !== line) text.textContent = line;
+        setLine(line, news);
+        pick = choose();
+        const spot = places(!!asked)[pick];
         if (!spot) return hide();
-        side = spot.side;
+        const [x, y] = [spot.x - at.x - note.offsetLeft, spot.y - at.y - note.offsetTop];
         if (shown) {
-          noteX(spot.x);
-          noteY(spot.y);
+          noteX(x);
+          noteY(y);
         } else {
           shown = true;
-          noteX(spot.x, spot.x);
-          noteY(spot.y, spot.y);
-          gsap.to(note, { opacity: 1, duration: still ? 0 : 0.25, delay: still ? 0 : 0.12, overwrite: "auto" });
+          noteX(x, x);
+          noteY(y, y);
+          gsap.to(note, { opacity: 1, duration: still ? 0 : 0.25, delay: still || asked ? 0 : 0.12, overwrite: "auto" });
         }
       };
+
+      // --- what he is asked about
+
+      // A moment later, so that a pointer on its way across the page does not set him off at everything it passes.
+      const answer = gsap
+        .delayedCall(0.12, () => {
+          if (wanted === asked) return;
+          asked = wanted;
+          if (blow?.isActive()) say(); // his hand is busy with the stamp, and goes there afterwards
+          else if (!grab && !jump && !back?.isActive()) settle();
+        })
+        .pause();
+      const ask = (el = focused()) => {
+        if (el === wanted) return;
+        wanted = el;
+        answer.restart(true);
+      };
+      const hover = (e: PointerEvent) => {
+        // browsers also send this when the page scrolls under a pointer that lies still
+        if (e.pointerType !== "touch" && !grab && (e.movementX || e.movementY)) ask(about(e.target));
+      };
+      const tap = (e: PointerEvent) => {
+        if (e.pointerType === "touch" && !grab?.moved) ask(about(e.target)); // heard before `drop`: putting him down is no question
+      };
+      const leave = (e: PointerEvent) => {
+        if (e.pointerType !== "touch") ask(); // a finger also leaves when it is lifted
+      };
+      const focus = () => focused() && ask(focused());
+      const blur = (e: FocusEvent) => about(e.target) === wanted && ask();
 
       // --- picking him up
 
@@ -451,7 +533,7 @@ export function Guide() {
         if (!grab.moved) {
           if (Math.hypot(e.clientX - grab.x, e.clientY - grab.y) < 4) return;
           grab = { id: e.pointerId, x: grab.x - at.x, y: grab.y - at.y, moved: true };
-          jump = undefined;
+          jump = asked = wanted = undefined;
           impact = 1;
           hold(at);
           hide();
@@ -542,7 +624,7 @@ export function Guide() {
       const callOver = (e: Event) => {
         const next = (e as CustomEvent<Visit | null>).detail ?? undefined;
         const dialog = next?.seat.closest("dialog");
-        grab = jump = undefined;
+        grab = jump = asked = wanted = undefined;
         hold(at);
         Object.assign(held!, at);
         visit = next;
@@ -597,13 +679,12 @@ export function Guide() {
       const strike = (e: Event) => {
         if (grab || still) return;
         const hit = (e as CustomEvent<number>).detail;
-        const after = (poses[stops[here()].perch.dataset.perch!] ?? point).arm.at(-1);
         blow = perform()
           .to(arm, { rotation: 30, duration: hit - 0.1, ease: "power2.out" })
           .to(body, { rotation: 2, scaleX: 1, scaleY: 1, duration: hit - 0.1, ease: "power2.out" }, 0)
           .to(arm, { rotation: -104, duration: 0.1, ease: "power2.in" })
           .to(body, { rotation: -3, duration: 0.1, ease: "power2.in" }, "<")
-          .to(arm, { rotation: after, duration: 0.3, ease: "sine.inOut" }, "+=0.12")
+          .to(arm, { rotation: () => pose().arm.at(-1)!, duration: 0.3, ease: "sine.inOut" }, "+=0.12")
           .to(body, { rotation: 0, duration: 0.3, ease: "sine.inOut" }, "<");
       };
 
@@ -635,6 +716,11 @@ export function Guide() {
         document.addEventListener("click", leap);
         window.addEventListener("folder", callOver);
         window.addEventListener("stamp", strike);
+        window.addEventListener("pointermove", hover);
+        window.addEventListener("pointerup", tap);
+        document.documentElement.addEventListener("pointerleave", leave);
+        document.addEventListener("focusin", focus);
+        document.addEventListener("focusout", blur);
         handle.addEventListener("pointerdown", pickUp);
         handle.addEventListener("pointermove", drag);
         window.addEventListener("pointerup", drop);
@@ -652,6 +738,12 @@ export function Guide() {
         document.removeEventListener("click", leap);
         window.removeEventListener("folder", callOver);
         window.removeEventListener("stamp", strike);
+        window.removeEventListener("pointermove", hover);
+        window.removeEventListener("pointerup", tap);
+        document.documentElement.removeEventListener("pointerleave", leave);
+        document.removeEventListener("focusin", focus);
+        document.removeEventListener("focusout", blur);
+        answer.kill();
         gsap.killTweensOf(air);
         handle.removeEventListener("pointerdown", pickUp);
         handle.removeEventListener("pointermove", drag);

@@ -3,16 +3,11 @@ export function Perch({ id, says, className, ...props }: { id: string; says?: st
   return <div data-perch={id} data-says={says} className={`aspect-[720/633] w-(--clock) shrink-0 ${className}`} {...props} />;
 }
 
-// The top edge of a section. `phone` and `desk` are how far across it he sits, 0 to 1.
-// Neighbours stay close together: he floats through all of them on one smooth path.
-export function Roof({ phone, desk, ...perch }: { id: string; says: string; phone: number; desk: number }) {
+// The top edge of a section. He sits at its right end, in his lane, so his way from one to the next is straight down.
+export function Roof(perch: { id: string; says: string }) {
   return (
     <div className="ledge relative">
-      <Perch
-        {...perch}
-        style={{ "--phone": phone, "--desk": desk } as React.CSSProperties}
-        className="absolute bottom-full left-[calc((100%-var(--clock))*var(--phone))] lg:left-[calc((100%-var(--clock))*var(--desk))]"
-      />
+      <Perch {...perch} className="absolute -right-(--out) bottom-full" />
     </div>
   );
 }
