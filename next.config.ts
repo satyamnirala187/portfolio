@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { SITE } from "./lib/links";
 
 const { BUILD_ID, CSP_SCRIPTS, CSP_STYLES } = process.env; // from scripts/build.mjs, so `next dev` runs without a policy
 
@@ -28,7 +29,7 @@ const headers = {
     "accelerometer=(), bluetooth=(), camera=(), display-capture=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), serial=(), usb=()",
   "Cross-Origin-Opener-Policy": "same-origin",
   "Cross-Origin-Resource-Policy": "same-origin",
-  "Access-Control-Allow-Origin": "https://satyamnirala.tech", // Vercel sends * for static files
+  "Access-Control-Allow-Origin": SITE, // Vercel sends * for static files
 };
 
 const list = (all: Record<string, string>) => Object.entries(all).map(([key, value]) => ({ key, value }));
@@ -39,6 +40,10 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   generateBuildId: () => BUILD_ID ?? null,
   images: { formats: ["image/avif", "image/webp"], localPatterns: [{ pathname: "/_next/static/**", search: "" }] },
+  // Vercel's own address would be a second copy of the site in search results.
+  redirects: async () => [
+    { source: "/:path*", has: [{ type: "host", value: "satyamnirala.vercel.app" }], destination: `${SITE}/:path*`, permanent: true },
+  ],
   headers: async () => [
     { source: "/:path*", headers: list(headers) },
     { source: "/opengraph-image.jpg", headers: list({ "Cross-Origin-Resource-Policy": "cross-origin" }) }, // link previews show it

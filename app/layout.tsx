@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Fraunces, IBM_Plex_Mono, Instrument_Sans } from "next/font/google";
+import { SITE } from "@/lib/links";
 import { SmoothScroll } from "./smooth-scroll";
 import "./globals.css";
 
@@ -20,16 +21,15 @@ const plexMono = IBM_Plex_Mono({
   variable: "--font-plex-mono",
 });
 
-const title = "Satyam Nirala — Product-minded builder";
-const description = "I design and build websites, AI agents and business tools. Case files: DataPilot, SoundLikeMe and RouteWise.";
+const title = "Satyam Nirala";
+const description = "Satyam Nirala designs and builds AI tools, websites, WhatsApp agents and business tools. Case files: DataPilot, SoundLikeMe and RouteWise.";
 
-// The site's one address. It is also written in robots.txt and sitemap.xml.
 export const metadata: Metadata = {
-  metadataBase: new URL("https://satyamnirala.tech"),
+  metadataBase: new URL(SITE),
   alternates: { canonical: "/" },
   title,
   description,
-  openGraph: { title, description, url: "/", siteName: "Satyam Nirala", type: "website", locale: "en" },
+  openGraph: { title, description, url: "/", siteName: title, type: "website", locale: "en" },
   twitter: { card: "summary_large_image" },
 };
 

@@ -31,7 +31,7 @@ export function Footer() {
             </li>
             {Object.entries(links).map(([name, href]) => (
               <li key={name}>
-                <a href={href} target="_blank" rel="noopener noreferrer" className={`${name === "Instagram" ? "text-muted-brown" : "font-semibold"} ${link}`}>
+                <a href={href} target="_blank" rel="me noopener noreferrer" className={`${name === "Instagram" ? "text-muted-brown" : "font-semibold"} ${link}`}>
                   {name}
                   <span className="sr-only">, opens in a new tab</span>
                 </a>

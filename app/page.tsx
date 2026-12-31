@@ -2,6 +2,7 @@ import Image from "next/image";
 import clockArm from "@/assets/mr-clock-arm.webp";
 import clockBody from "@/assets/mr-clock-body.webp";
 import clockLeg from "@/assets/mr-clock-leg.webp";
+import { GITHUB, INSTAGRAM, LINKEDIN, SITE } from "@/lib/links";
 import { CaseFiles } from "./case-files";
 import { Folder } from "./folder";
 import { Footer } from "./footer";
@@ -35,10 +36,30 @@ const stays = "z-10 -mx-4 px-4 sm:-mx-10 sm:px-10 strip:max-lg:paper strip:max-l
 // The timeout reveals the page anyway if the app's JavaScript is slow or fails.
 const startOpening = `try{if(!sessionStorage.opened&&!location.hash&&!matchMedia("(prefers-reduced-motion: reduce)").matches){sessionStorage.opened=1;let d=document.documentElement.dataset;d.opening=setTimeout(()=>delete d.opening,4000)}}catch{}`;
 
+// Tells search engines whose page this is and which profiles are his. Only say here what the page itself says.
+const who = JSON.stringify({
+  "@context": "https://schema.org",
+  "@graph": [
+    { "@type": "WebSite", "@id": `${SITE}/#website`, url: `${SITE}/`, name: "Satyam Nirala", inLanguage: "en", publisher: { "@id": `${SITE}/#person` } },
+    { "@type": "ProfilePage", "@id": `${SITE}/#profile`, url: `${SITE}/`, name: "Satyam Nirala", isPartOf: { "@id": `${SITE}/#website` }, mainEntity: { "@id": `${SITE}/#person` } },
+    {
+      "@type": "Person",
+      "@id": `${SITE}/#person`,
+      name: "Satyam Nirala",
+      url: `${SITE}/`,
+      description: "Satyam Nirala designs and builds AI tools, and puts them online.",
+      jobTitle: "Computer Science student and UI designer",
+      brand: { "@type": "Brand", name: "Nirala Labs" },
+      sameAs: [LINKEDIN, GITHUB, INSTAGRAM],
+    },
+  ],
+});
+
 export default function Home() {
   return (
     <>
       <script dangerouslySetInnerHTML={{ __html: startOpening }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: who }} />
       <Opening />
       <Guide />
 
