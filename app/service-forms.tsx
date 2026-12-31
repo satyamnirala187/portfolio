@@ -148,8 +148,9 @@ function Slip({ no, name, line, who, includes, past, approved }: (typeof forms)[
         </dl>
         {/* the stub, to tear off and send in */}
         <div className="border-t-2 border-dashed border-brown/30 py-4 pr-4 pl-[6.375rem]">
-          <a href="#request" className="btn w-full">
+          <a href="#request" onClick={() => window.dispatchEvent(new CustomEvent("request", { detail: name }))} className="btn w-full">
             File a Request
+            <span className="sr-only">: {name}</span>
           </a>
         </div>
       </div>

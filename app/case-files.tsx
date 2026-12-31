@@ -530,7 +530,7 @@ export function Stamp({ className, children }: { className: string; children: st
   );
 }
 
-function Out({ href, name, of, className }: { href: string; name: string; of: string; className: string }) {
+export function Out({ href, name, of, className }: { href: string; name: string; of: string; className: string }) {
   return (
     <a href={href} target="_blank" rel="noreferrer" className={`btn ${className}`}>
       {name}

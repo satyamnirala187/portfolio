@@ -14,7 +14,7 @@ const poses: Record<string, { arm: number[]; lean: number[] }> = {
   timeline: { arm: [-18], lean: [3, -2, 2, 0] },
   "service-forms": { arm: [26, 26, -96], lean: [2, 2, -2, 0] }, // stamp
   notes: { arm: [10], lean: [-4] }, // curious
-  request: point,
+  request: { arm: [-132, -120, -128], lean: [-3] }, // down at the form
   folder: { arm: [-112, -100, -108], lean: [-3, -2] }, // his hand comes down with the stamp
 };
 const quiet = { arm: [0], lean: [0] };
@@ -308,6 +308,7 @@ export function Guide() {
       };
 
       let act: gsap.core.Timeline | undefined;
+      let blow: gsap.core.Timeline | undefined; // the one that brings a stamp down
       const perform = () => {
         act?.kill();
         return (act = gsap.timeline());
@@ -343,6 +344,7 @@ export function Guide() {
       const rest = gsap
         .delayedCall(0.1, () => {
           if (grab) float(1, 0);
+          else if (blow?.isActive()) rest.restart(true); // the page can be scrolling while he stamps
           else if (!jump) settle(); // a late frame on the way must not introduce a section he is only passing
         })
         .pause();
@@ -359,6 +361,7 @@ export function Guide() {
       const spots = () => {
         const { offsetWidth: w, offsetHeight: h, offsetLeft, offsetTop } = note;
         const [cw, ch] = [clock.offsetWidth, clock.offsetHeight];
+        if (!visit && at.y + ch / 2 < screen.top) return []; // the last seat can scroll away behind the header with him
         const top = (visit ? 0 : screen.top) + EDGE;
         const floor = Math.max(screen.height - EDGE, at.y + ch); // he can start below the fold on a short phone
         const level = clamp(top, floor - h, at.y + offsetTop) - at.y - offsetTop;
@@ -374,7 +377,7 @@ export function Guide() {
       // Nothing to read or press is under it there.
       const clear = ({ x, y }: Point) => {
         const [left, top] = [at.x + note.offsetLeft + x, at.y + note.offsetTop + y];
-        return gsap.utils.toArray<HTMLElement>("#page main :is(h1, h2, h3, p, a, button, dt, dd)").every((el) => {
+        return gsap.utils.toArray<HTMLElement>("#page :is(main, footer) :is(h1, h2, h3, p, a, button, dt, dd, label, input, textarea)").every((el) => {
           const box = el.getBoundingClientRect();
           return clock.contains(el) || box.right <= left || box.left >= left + note.offsetWidth || box.bottom <= top || box.top >= top + note.offsetHeight;
         });
@@ -587,12 +590,13 @@ export function Guide() {
       const strike = (e: Event) => {
         if (grab || still) return;
         const hit = (e as CustomEvent<number>).detail;
-        perform()
+        const after = (poses[stops[here()].perch.dataset.perch!] ?? point).arm.at(-1);
+        blow = perform()
           .to(arm, { rotation: 30, duration: hit - 0.1, ease: "power2.out" })
           .to(body, { rotation: 2, scaleX: 1, scaleY: 1, duration: hit - 0.1, ease: "power2.out" }, 0)
           .to(arm, { rotation: -104, duration: 0.1, ease: "power2.in" })
           .to(body, { rotation: -3, duration: 0.1, ease: "power2.in" }, "<")
-          .to(arm, { rotation: -92, duration: 0.3, ease: "sine.inOut" }, "+=0.12")
+          .to(arm, { rotation: after, duration: 0.3, ease: "sine.inOut" }, "+=0.12")
           .to(body, { rotation: 0, duration: 0.3, ease: "sine.inOut" }, "<");
       };
 

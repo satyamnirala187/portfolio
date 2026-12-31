@@ -4,11 +4,13 @@ import clockBody from "@/assets/mr-clock-body.webp";
 import clockLeg from "@/assets/mr-clock-leg.webp";
 import { CaseFiles } from "./case-files";
 import { Folder } from "./folder";
+import { Footer } from "./footer";
 import { Guide } from "./guide";
 import { Investigation } from "./investigation";
 import { Note } from "./note";
 import { Opening } from "./opening";
 import { Perch, Roof } from "./perch";
+import { Request } from "./request";
 import { ServiceForms } from "./service-forms";
 import { SoundToggle } from "./sound-toggle";
 import { Timeline } from "./timeline";
@@ -23,8 +25,11 @@ const sections = [
   ["request", "File a Request", "File a request. I’ll point you there.", 0.9, 0.9],
 ] as const;
 
-// shortcut: a section without an entry here is a heading only, until it gets its real content in a later prompt
-const content: Record<string, React.ReactNode> = { "case-files": <CaseFiles />, "service-forms": <ServiceForms />, notes: <Investigation /> };
+const content = { "case-files": <CaseFiles />, "service-forms": <ServiceForms />, notes: <Investigation />, request: <Request /> };
+
+// Where these sections are one column his ledge stays under the header, so he never floats over what there is to read.
+// Over the form it does on desktop too: he is there to point at it until the page ends.
+const stays = "z-10 -mx-4 px-4 sm:-mx-10 sm:px-10 strip:max-lg:paper strip:max-lg:sticky strip:max-lg:top-22 strip:max-lg:bg-cream";
 
 // Plays the opening once per session, never for reduced motion or deep links.
 // The timeout reveals the page anyway if the app's JavaScript is slow or fails.
@@ -187,18 +192,18 @@ export default function Home() {
             </div>
           </section>
 
-          {sections.map(([id, title, says, phone, desk]) => {
+          {sections.map(([id, , says, phone, desk]) => {
             const roof = <Roof id={id} says={says} phone={phone} desk={desk} />;
             if (id === "timeline") return <Timeline key={id} roof={roof} />;
             return (
               <section key={id} id={id} className="min-h-[75svh]">
-                {/* where these are one column his ledge stays under the header, so he never floats over what there is to read */}
-                <div className={`pt-24 lg:pt-34 ${id === "service-forms" || id === "notes" ? "z-10 max-lg:-mx-4 max-lg:px-4 sm:max-lg:-mx-10 sm:max-lg:px-10 strip:max-lg:paper strip:max-lg:sticky strip:max-lg:top-22 strip:max-lg:bg-cream" : ""}`}>{roof}</div>
-                {content[id] ?? <h2 className="pt-7 font-display text-4xl font-semibold tracking-[-0.02em] lg:text-5xl">{title}</h2>}
+                <div className={`pt-24 lg:pt-34 ${id === "case-files" ? "" : id === "request" ? `${stays} strip:lg:paper strip:lg:sticky strip:lg:top-13 strip:lg:bg-cream` : stays}`}>{roof}</div>
+                {content[id]}
               </section>
             );
           })}
         </main>
+        <Footer />
       </div>
     </>
   );
