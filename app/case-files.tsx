@@ -9,8 +9,10 @@ import { Folder } from "./folder";
 import { Perch } from "./perch";
 import { SoundToggle } from "./sound-toggle";
 
-const HIT = 1.05; // seconds from the click to the stamp, when Mr. Clock's hand comes down
-const SLIDE = 0.5;
+// seconds from the click
+const SWING = 0.24; // the cover starts to swing open
+const HIT = 1.05; // the stamp lands, and Mr. Clock's hand comes down
+const LATER = 0.12; // from folder to folder both come later, so the next one is seen closed first
 
 const tilts = ["-rotate-[0.9deg]", "rotate-[0.7deg] lg:mt-7", "-rotate-[0.5deg] lg:mt-2"];
 
@@ -25,11 +27,12 @@ export function CaseFiles() {
   const list = useRef<HTMLUListElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const flight = useRef<gsap.core.Timeline>(null);
-  const slide = useRef<gsap.core.Timeline>(null);
+  const folds = useRef<(gsap.core.Timeline | undefined)[]>([]); // how far each folder that is out is open
   const hit = useRef<gsap.core.Timeline>(null);
   const swipe = useRef<{ id: number; x: number; y: number; at: number; active: boolean }>(null);
 
   const cards = () => gsap.utils.toArray<HTMLElement>("[data-card]", list.current);
+  const slots = () => gsap.utils.toArray<HTMLElement>("[data-slot]", dialog.current); // a folder with its cover, moved as one
   const panels = () => gsap.utils.toArray<HTMLElement>("[data-file]", dialog.current);
   const part = (name: string) => dialog.current!.querySelector<HTMLElement>(name)!;
 
@@ -57,62 +60,84 @@ export function CaseFiles() {
     return () => mm.revert();
   }, []);
 
-  // --- the folder's flight between the desk and the screen, played forwards to open and backwards to close
+  // --- a folder opens: its closed cover swings to the left, and the left page turns over with it
+
+  const unfold = (index: number) => {
+    const card = cards()[index];
+    const slot = slots()[index];
+    const panel = panels()[index];
+    const cover = slot.querySelector<HTMLElement>("[data-cover]")!;
+    const wide = matchMedia("(width >= 64rem)").matches;
+    const [left, right] = gsap.utils.toArray<HTMLElement>("[data-leaf]", panel);
+    const x = Number(gsap.getProperty(slot, "x"));
+
+    cover.replaceChildren(card.cloneNode(true));
+    (cover.firstElementChild as HTMLElement).style.visibility = ""; // the card itself is hidden while its folder is out
+    gsap.set([cover, panel, left], { clearProps: "all" });
+    gsap.set(slot, { x: 0 });
+
+    // closed, the cover lies exactly on the page behind it
+    const page = (wide ? right : panel).getBoundingClientRect();
+    const scale = page.width / card.offsetWidth;
+    gsap.set(cover, {
+      width: card.offsetWidth,
+      height: card.offsetHeight,
+      x: page.x + (page.width - card.offsetWidth) / 2,
+      y: page.y + ((scale - 1) * card.offsetHeight) / 2,
+      scale,
+    });
+    gsap.set(slot, { x });
+
+    const swing = { rotationY: 0, duration: 0.64, ease: "sine.inOut" };
+    const hinge = (width: number) => ({ transformPerspective: 6 * width }); // far enough away that the cover stays on the screen as it stands up
+    const timeline = gsap
+      .timeline({ paused: true })
+      .fromTo(cover.firstElementChild, { rotationY: 0, transformOrigin: "0% 50%", ...hinge(card.offsetWidth) }, { ...swing, rotationY: -180 }, 0)
+      // near edge-on, print would be crushed or cut off by the cover, so only bare paper is seen then
+      .fromTo(cover.querySelectorAll("[data-ink]"), { opacity: 1 }, { opacity: 0, duration: 0.1, ease: "none" }, 0.16)
+      .fromTo(panel.querySelectorAll("[data-ink]"), { opacity: 0 }, { opacity: 1, duration: 0.18, ease: "none" }, wide ? 0.36 : 0.26);
+    if (wide) timeline.fromTo(left, { rotationY: 180, transformOrigin: "100% 50%", ...hinge(page.width) }, swing, 0);
+    return (folds.current[index] = timeline);
+  };
+
+  // Back to how the page renders it.
+  const tidy = (index: number) => {
+    const slot = slots()[index];
+    folds.current[index]?.progress(1).kill();
+    folds.current[index] = undefined;
+    slot.querySelector("[data-cover]")!.replaceChildren();
+    gsap.killTweensOf(slot);
+    gsap.set([slot, ...slot.querySelectorAll("[data-cover], [data-file], [data-leaf], [data-ink]")], { clearProps: "all" });
+  };
+
+  // --- its flight between the desk and the screen, opening on the way, played backwards to close
 
   const fly = (index: number) => {
     const card = cards()[index];
     const panel = panels()[index];
-    const cover = part("[data-cover]");
+    const cover = slots()[index].querySelector("[data-cover]")!;
     const wide = matchMedia("(width >= 64rem)").matches;
-    const [left, right] = gsap.utils.toArray<HTMLElement>("[data-leaf]", panel);
 
     flight.current?.kill();
-    cover.replaceChildren(card.cloneNode(true));
-    (cover.firstElementChild as HTMLElement).style.visibility = ""; // the card itself is hidden while its folder is out
-    gsap.set([cover, panel, left], { clearProps: "all" });
-    gsap.set(cover, { width: card.offsetWidth, height: card.offsetHeight });
-
-    // the closed cover starts exactly on its card and ends exactly on the page it covers
+    const fold = unfold(index);
+    const [x, y, scale] = ["x", "y", "scale"].map((name) => Number(gsap.getProperty(cover, name)));
     const from = Flip.fit(cover, card, { scale: true, getVars: true }) as { x: number; y: number; rotation: number };
-    const page = (wide ? right : panel).getBoundingClientRect();
-    const scale = page.width / card.offsetWidth;
-    const middle = page.x + page.width / 2;
-    const swing = { rotationY: 0, duration: 0.64, ease: "sine.inOut" };
-    const hinge = (width: number) => ({ transformPerspective: 6 * width }); // far enough away that the cover stays on the screen as it stands up
+    const page = panel.getBoundingClientRect();
+    const middle = x + card.offsetWidth / 2;
 
-    const timeline = gsap
+    return (flight.current = gsap
       .timeline({ paused: true, defaults: { duration: 0.6, ease: "power2.inOut" } })
       .fromTo("[data-dim]", { opacity: 0 }, { opacity: 1, duration: 0.3, ease: "none" }, 0)
-      .fromTo(
-        cover,
-        { x: from.x, y: from.y, rotation: from.rotation, scale: 1 },
-        { x: middle - card.offsetWidth / 2, y: page.y + ((scale - 1) * card.offsetHeight) / 2, rotation: 0, scale },
-        0,
-      )
+      .fromTo(cover, { x: from.x, y: from.y, rotation: from.rotation, scale: 1 }, { x, y, rotation: 0, scale }, 0)
       .fromTo(
         panel,
-        {
-          x: from.x + card.offsetWidth / 2 - middle,
-          y: from.y - page.y,
-          scale: 1 / scale,
-          transformOrigin: `${middle - panel.getBoundingClientRect().x}px 0px`,
-        },
+        { x: from.x + card.offsetWidth / 2 - middle, y: from.y - page.y, scale: 1 / scale, transformOrigin: `${middle - page.x}px 0px` },
         { x: 0, y: 0, scale: 1 },
         0,
       )
       .fromTo(panel, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.12, ease: "none" }, 0.06)
-      .fromTo(
-        cover.firstElementChild,
-        { rotationY: 0, transformOrigin: "0% 50%", ...hinge(card.offsetWidth) },
-        { ...swing, rotationY: -180 },
-        0.24,
-      )
-      // near edge-on, print would be crushed or cut off by the cover, so only bare paper is seen then
-      .fromTo(cover.querySelectorAll("[data-ink]"), { opacity: 1 }, { opacity: 0, duration: 0.1, ease: "none" }, 0.4)
-      .fromTo(panel.querySelectorAll("[data-ink]"), { opacity: 0 }, { opacity: 1, duration: 0.18, ease: "none" }, wide ? 0.6 : 0.5)
-      .fromTo(wide ? "[data-controls]" : "[data-controls], [data-sound]", { y: 14, opacity: 0 }, { y: 0, opacity: 1, duration: 0.25, ease: "power2.out" }, 0.45);
-    if (wide) timeline.fromTo(left, { rotationY: 180, transformOrigin: "100% 50%", ...hinge(page.width) }, swing, 0.24);
-    return (flight.current = timeline);
+      .add(fold.paused(false), SWING)
+      .fromTo(wide ? "[data-controls]" : "[data-controls], [data-sound]", { y: 14, opacity: 0 }, { y: 0, opacity: 1, duration: 0.25, ease: "power2.out" }, 0.45));
   };
 
   // The stamp comes down on the page, and the paper gives a little under it.
@@ -149,26 +174,39 @@ export function CaseFiles() {
     else timeline.play();
   };
 
+  // The folder on the screen shuts as it leaves, and the next one comes in closed and opens like the first one did.
   const turn = (step: 1 | -1) => {
     if (flight.current?.reversed()) return; // already closing
-    flight.current?.progress(1);
-    slide.current?.progress(1);
-    const [from, to] = [shown.current, around(shown.current + step)].map((i) => panels()[i]);
-    const tidy = () => void gsap.set([from, to], { clearProps: "all" });
-    if (from.contains(document.activeElement)) dialog.current!.focus(); // that page is about to be switched off
-    show(around(shown.current + step), SLIDE);
-    if (isStill()) return tidy();
+    const [from, to] = [shown.current, around(shown.current + step)];
+    if (panels()[from].contains(document.activeElement)) dialog.current!.focus(); // that page is about to be switched off
+    const opened = folds.current[from]?.time() ?? 0;
+    const first = flight.current !== null;
+    flight.current?.progress(1).kill();
+    flight.current = null;
+    if (isStill()) {
+      tidy(from);
+      return show(to, HIT);
+    }
+    // the first folder opened as a part of its flight, so it needs a fold of its own to shut with
+    const leaving = first ? unfold(from).time(opened) : folds.current[from]!;
+    const coming = folds.current[to] ?? unfold(to);
+    show(to, HIT + LATER);
+
+    const [out, next] = [from, to].map((index) => slots()[index]);
     const away = step * innerWidth;
-    slide.current = gsap
-      .timeline({ defaults: { duration: SLIDE, ease: "power3.out" }, onComplete: tidy })
-      .set(from, { visibility: "visible" }, 0)
-      .to(from, { x: -away, rotation: -2 * step }, 0)
-      .fromTo(to, { x: Number(gsap.getProperty(to, "x")) || away, rotation: 2 * step }, { x: 0, rotation: 0 }, 0);
+    leaving.timeScale(1.8).reverse();
+    gsap.set(panels()[from], { visibility: "visible" });
+    gsap.to(out, { x: -away, zIndex: 0, duration: 0.55, ease: "power2.out", overwrite: true, onComplete: () => tidy(from) });
+    gsap.set(panels()[to], { visibility: "visible" });
+    gsap.set(next, { x: Number(gsap.getProperty(next, "x")) || away, zIndex: 1 });
+    gsap.to(next, { x: 0, duration: 0.55, ease: "power3.out", overwrite: true });
+    coming.timeScale(1);
+    if (coming.reversed()) coming.play(); // called back while it was still leaving
+    else coming.delay(SWING + LATER).restart(true);
   };
 
   const close = () => {
     if (flight.current?.reversed()) return;
-    slide.current?.progress(1);
     hit.current?.progress(1);
     if (isStill()) return dialog.current!.close();
     const index = shown.current;
@@ -180,39 +218,52 @@ export function CaseFiles() {
       ScrollTrigger.update(); // the folder lies still before its place is measured
     }
     callClock();
-    const timeline = flight.current?.isActive() ? flight.current : fly(index).progress(1);
+    let timeline = flight.current!;
+    if (!timeline?.isActive()) {
+      // from wherever it has got to, sideways and in opening
+      const slot = slots()[index];
+      const x = gsap.getProperty(slot, "x");
+      const opened = folds.current[index]?.time() ?? 0;
+      gsap.set(slot, { x: 0 });
+      timeline = fly(index).time(Math.max(0.6, SWING + opened));
+      gsap.fromTo(slot, { x }, { x: 0, duration: 0.25, ease: "power2.out", overwrite: true });
+    }
     timeline.eventCallback("onReverseComplete", () => dialog.current?.close()).timeScale(1.4).reverse();
   };
 
   // Runs however the folder was closed, also when the browser closes it by itself.
   const closed = () => {
-    for (const { current } of [flight, slide, hit]) current?.progress(1).kill();
+    for (const { current } of [flight, hit]) current?.progress(1).kill();
     flight.current = null;
-    part("[data-cover]").replaceChildren();
-    gsap.set([...panels(), ...cards()], { clearProps: "all" }); // the cards too, or GSAP's leftovers switch off their hover lift
+    files.forEach((_, i) => tidy(i));
+    gsap.set(cards(), { clearProps: "all" }); // or GSAP's leftovers switch off their hover lift
     lenis?.start();
     cards()[clicked.current].querySelector("button")!.focus({ preventScroll: true });
     ScrollTrigger.update();
   };
 
-  // --- swiping, with touch or a pen: the folder follows the finger, and the next one comes in beside it
+  // --- swiping, with touch or a pen: the folder follows the finger, and the next one comes in closed beside it
 
   const drag = (e: React.PointerEvent) => {
     const start = swipe.current;
     if (!start || e.pointerId !== start.id) return;
-    const [x, y] = [e.clientX - start.x, e.clientY - start.y];
+    const here = slots()[shown.current];
     if (!start.active) {
+      const [x, y] = [e.clientX - start.x, e.clientY - start.y];
       if (Math.abs(x) < 10 || Math.abs(x) < Math.abs(y)) return;
       start.active = true;
       flight.current?.progress(1);
-      slide.current?.progress(1);
+      start.x -= Number(gsap.getProperty(here, "x")); // it may still be on its way in
       e.currentTarget.setPointerCapture(e.pointerId);
     }
+    const x = e.clientX - start.x;
     const side = Math.sign(-x) || 1;
-    const [here, beside, other] = [0, side, -side].map((step) => panels()[around(shown.current + step)]);
-    gsap.set(other, { clearProps: "all" });
-    gsap.set(here, { x });
-    gsap.set(beside, { x: x + side * innerWidth, visibility: "visible" });
+    const [beside, other] = [side, -side].map((step) => around(shown.current + step));
+    if (folds.current[other]) tidy(other);
+    if (!folds.current[beside]) unfold(beside);
+    gsap.set(panels()[beside], { visibility: "visible" });
+    gsap.set(here, { x, overwrite: true });
+    gsap.set(slots()[beside], { x: x + side * innerWidth, overwrite: true });
   };
 
   const release = (e: React.PointerEvent) => {
@@ -224,11 +275,9 @@ export function CaseFiles() {
     const step = x < 0 ? 1 : -1;
     const speed = Math.abs(x) / (e.timeStamp - start.at);
     if (e.type === "pointerup" && (Math.abs(x) > innerWidth / 4 || (speed > 0.4 && Math.abs(x) > 24))) return turn(step);
-    const [here, beside] = [0, step].map((by) => panels()[around(shown.current + by)]);
-    slide.current = gsap
-      .timeline({ defaults: { duration: 0.3, ease: "power3.out" }, onComplete: () => void gsap.set([here, beside], { clearProps: "all" }) })
-      .to(here, { x: 0 }, 0)
-      .to(beside, { x: step * innerWidth }, 0);
+    const beside = around(shown.current + step);
+    gsap.to(slots()[shown.current], { x: 0, duration: 0.3, ease: "power3.out", overwrite: true });
+    gsap.to(slots()[beside], { x: step * innerWidth, duration: 0.3, ease: "power3.out", overwrite: true, onComplete: () => tidy(beside) });
   };
 
   return (
@@ -279,11 +328,15 @@ export function CaseFiles() {
       >
         <div data-dim onClick={close} className="absolute inset-0 max-lg:card max-lg:bg-manila lg:bg-brown/60" />
 
-        {files.map((file, i) => (
-          <OpenFolder key={file.id} file={file} away={i !== current} />
-        ))}
-
-        <div data-cover inert aria-hidden className="pointer-events-none absolute top-0 left-0 *:backface-hidden" />
+        {/* one folder passes over the other, but never over the buttons */}
+        <div className="isolate">
+          {files.map((file, i) => (
+            <div key={file.id} data-slot className="pointer-events-none absolute inset-0">
+              <OpenFolder file={file} away={i !== current} />
+              <div data-cover inert aria-hidden className="absolute top-0 left-0 *:backface-hidden" />
+            </div>
+          ))}
+        </div>
 
         {/* The page's own sound button is out of reach behind the folder. On desktop this one lies exactly over it. */}
         <div className="pointer-events-none absolute inset-x-0 top-0 mx-auto flex max-w-[90rem] justify-end pt-2.5 pr-2 lg:items-center lg:gap-x-6 lg:pt-1 lg:pr-10">
@@ -380,7 +433,7 @@ function OpenFolder({ file, away }: { file: CaseFile; away: boolean }) {
       data-file
       aria-labelledby={`file-${file.id}`}
       inert={away}
-      className={`absolute inset-x-(--side) top-(--top) h-[calc(var(--bottom)-var(--top))] max-lg:paper max-lg:sheet-shadow max-lg:overflow-x-hidden max-lg:overflow-y-auto max-lg:bg-sheet lg:grid lg:grid-cols-2 ${away ? "invisible" : ""}`}
+      className={`pointer-events-auto absolute inset-x-(--side) top-(--top) h-[calc(var(--bottom)-var(--top))] max-lg:paper max-lg:sheet-shadow max-lg:overflow-x-hidden max-lg:overflow-y-auto max-lg:bg-sheet lg:grid lg:grid-cols-2 ${away ? "invisible" : ""}`}
     >
       <div data-leaf className="@container relative min-h-0 backface-hidden">
         <div className="absolute inset-0 max-lg:hidden">

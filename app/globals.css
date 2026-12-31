@@ -169,6 +169,17 @@
   }
 }
 
+/* A row of wire loops, each through its own hole. */
+@utility wire {
+  background-color: --alpha(var(--color-muted-brown) / 90%);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 36'%3E%3Crect x='8' y='22' width='12' height='9' rx='1.5'/%3E%3Cpath d='M11 27V7a3 4.5 0 0 1 6 0V27' fill='none' stroke='black' stroke-width='1.8'/%3E%3C/svg%3E") 0 0 / 1.75rem 2.25rem round no-repeat;
+}
+
+/* Ruled paper: a line under every 2rem of text. */
+@utility rules {
+  background: repeating-linear-gradient(transparent 0 calc(2rem - 1px), --alpha(var(--color-brown) / 16%) 0 2rem) 0 -0.25rem;
+}
+
 @utility sheet-shadow {
   box-shadow:
     0 0 0 0.5px --alpha(var(--color-brown) / 22%),

@@ -5,6 +5,7 @@ import clockLeg from "@/assets/mr-clock-leg.webp";
 import { CaseFiles } from "./case-files";
 import { Folder } from "./folder";
 import { Guide } from "./guide";
+import { Investigation } from "./investigation";
 import { Note } from "./note";
 import { Opening } from "./opening";
 import { Perch, Roof } from "./perch";
@@ -19,11 +20,11 @@ const sections = [
   ["timeline", "Timeline", "Timeline, in order. Nirala Labs began in November 2026.", 0.98, 0.9],
   ["service-forms", "Service Forms", "Nirala Labs services. Pick\u00a0a\u00a0form.", 1, 0.97],
   ["notes", "Notes", "Investigation notes. Research in progress.", 0.96, 0.9],
-  ["request", "File a Request", "File a request. I’ll point you there.", 0.9, 0.72],
+  ["request", "File a Request", "File a request. I’ll point you there.", 0.9, 0.9],
 ] as const;
 
 // shortcut: a section without an entry here is a heading only, until it gets its real content in a later prompt
-const content: Record<string, React.ReactNode> = { "case-files": <CaseFiles />, "service-forms": <ServiceForms /> };
+const content: Record<string, React.ReactNode> = { "case-files": <CaseFiles />, "service-forms": <ServiceForms />, notes: <Investigation /> };
 
 // Plays the opening once per session, never for reduced motion or deep links.
 // The timeout reveals the page anyway if the app's JavaScript is slow or fails.
@@ -191,8 +192,8 @@ export default function Home() {
             if (id === "timeline") return <Timeline key={id} roof={roof} />;
             return (
               <section key={id} id={id} className="min-h-[75svh]">
-                {/* his ledge stays under the header where the forms are stacked, so he can stamp every one of them */}
-                <div className={`pt-24 lg:pt-34 ${id === "service-forms" ? "z-10 max-lg:-mx-4 max-lg:px-4 sm:max-lg:-mx-10 sm:max-lg:px-10 strip:max-lg:paper strip:max-lg:sticky strip:max-lg:top-22 strip:max-lg:bg-cream" : ""}`}>{roof}</div>
+                {/* where these are one column his ledge stays under the header, so he never floats over what there is to read */}
+                <div className={`pt-24 lg:pt-34 ${id === "service-forms" || id === "notes" ? "z-10 max-lg:-mx-4 max-lg:px-4 sm:max-lg:-mx-10 sm:max-lg:px-10 strip:max-lg:paper strip:max-lg:sticky strip:max-lg:top-22 strip:max-lg:bg-cream" : ""}`}>{roof}</div>
                 {content[id] ?? <h2 className="pt-7 font-display text-4xl font-semibold tracking-[-0.02em] lg:text-5xl">{title}</h2>}
               </section>
             );
