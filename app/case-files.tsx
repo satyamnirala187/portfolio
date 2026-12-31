@@ -36,17 +36,20 @@ export function CaseFiles() {
   const panels = () => gsap.utils.toArray<HTMLElement>("[data-file]", dialog.current);
   const part = (name: string) => dialog.current!.querySelector<HTMLElement>(name)!;
 
-  // The folders are dealt onto the desk by the scroll. A stamp is a hit, not a slide, so it lands by itself once its folder rests.
+  // The folders are dealt onto the desk by the scroll, on small screens in globals.css. A stamp is a hit, not a slide, so it
+  // lands by itself once its folder rests.
   useEffect(() => {
     const mm = gsap.matchMedia();
-    mm.add("(prefers-reduced-motion: no-preference)", () => {
+    mm.add({ moving: "(prefers-reduced-motion: no-preference)", wide: "(width >= 64rem)" }, ({ conditions }) => {
+      if (!conditions!.moving) return;
       list.current!.querySelectorAll("li").forEach((item, i) => {
-        gsap.from(item.querySelector("[data-deal]"), {
-          y: 90 + 30 * i,
-          rotation: [-3, 2, 4][i],
-          ease: "power2.out",
-          scrollTrigger: { trigger: item, start: "top 98%", end: "top 58%", scrub: true },
-        });
+        if (conditions!.wide)
+          gsap.from(item.querySelector("[data-deal]"), {
+            y: 90 + 30 * i,
+            rotation: [-3, 2, 4][i],
+            ease: "power2.out",
+            scrollTrigger: { trigger: item, start: "top 98%", end: "top 58%", scrub: true },
+          });
         gsap.from(item.querySelector("[data-stamp]"), {
           scale: 1.7,
           autoAlpha: 0,
@@ -301,7 +304,7 @@ export function CaseFiles() {
         </h2>
       </div>
 
-      <ul ref={list} className="mx-auto mt-10 grid max-w-[44rem] gap-y-14 pb-16 lane:pr-(--lane) lg:mt-9 lg:max-w-none lg:grid-cols-3 lg:gap-x-7 lg:pb-20 xl:gap-x-10">
+      <ul ref={list} className="mx-auto mt-6 grid max-w-[44rem] gap-y-6 pb-4 max-sm:-mx-2 sm:mt-10 sm:gap-y-14 sm:pb-16 lane:pr-(--lane) lg:mt-9 lg:max-w-none lg:grid-cols-3 lg:gap-x-7 lg:pb-20 xl:gap-x-10">
         {files.map((file, i) => (
           <li
             key={file.id}
@@ -313,7 +316,7 @@ export function CaseFiles() {
               const room = innerHeight - 88 - parseFloat(scrollMarginTop) - parseFloat(scrollMarginBottom);
               e.currentTarget.scrollIntoView({ block: e.currentTarget.offsetHeight > room ? "start" : "nearest" });
             }}
-            className="@container scroll-my-3 shelf:scroll-mt-24"
+            className="@container scroll-my-3 shelf:scroll-mt-20"
           >
             <div data-deal>
               <div className={tilts[i]}>
@@ -398,13 +401,13 @@ function Cover({ file, tab, onOpen }: { file: CaseFile; tab: number; onOpen: () 
       <div className="lg:hidden">
         <Folder tab={tab % 2} name={file.name} />
       </div>
-      <div data-ink className="relative px-[6%] pt-[12%] pb-[10%] sm:max-lg:grid sm:max-lg:grid-cols-2 sm:max-lg:gap-x-8 sm:max-lg:pt-[10%]">
+      <div data-ink className="relative px-[3.5%] pt-[10.5%] pb-[6%] sm:px-[6%] sm:pt-[12%] sm:pb-[10%] sm:max-lg:grid sm:max-lg:grid-cols-2 sm:max-lg:gap-x-8 sm:max-lg:pt-[10%]">
         <div className="relative self-start">
           <Mount screen={file.screen} />
-          {/* struck across the edge of the mount, the way a stamp ties a photo to its page */}
-          <Stamp className="absolute right-[11%] -bottom-6 -rotate-[6deg] lg:-bottom-7 text-[1.625rem]">{file.stamp}</Stamp>
+          {/* struck across the edge of the mount, the way a stamp ties a photo to its page. On a phone it is beside the name */}
+          <Stamp className="absolute -rotate-[6deg] max-sm:top-[calc(100%+1.125rem)] max-sm:right-1 max-sm:border-4 max-sm:text-[clamp(1rem,5.4vw,1.5rem)] sm:right-[11%] sm:-bottom-6 sm:text-[1.625rem] lg:-bottom-7">{file.stamp}</Stamp>
         </div>
-        <div className="max-sm:mt-10 lg:mt-7">
+        <div className="max-sm:mt-4 max-sm:px-1.5 lg:mt-7">
           <h3 className="font-display text-[2rem] leading-none font-semibold tracking-[-0.02em]">{file.name}</h3>
           <p className="mt-2 font-mono text-[0.8125rem] text-muted-brown">
             {file.type}, {file.year}
@@ -421,10 +424,10 @@ function Cover({ file, tab, onOpen }: { file: CaseFile; tab: number; onOpen: () 
 // An album mount with a real screen in it, or still waiting for one.
 function Mount({ screen }: { screen?: Print }) {
   return (
-    <div className="paper sheet-shadow aspect-[16/9.4] bg-sheet p-[4.5%]">
+    <div className="paper sheet-shadow aspect-[16/9.4] bg-sheet p-[2.5%] sm:p-[4.5%]">
       <div className="relative flex h-full items-center justify-center border border-brown/20 bg-manila/35 shadow-[inset_0_1px_4px_--alpha(var(--color-brown)/14%)]">
         {/* the same `sizes` on the cover and in the folder, so it is downloaded once */}
-        {screen && <Image src={screen.src} alt={screen.alt} sizes="(width >= 40rem) 27rem, 80vw" className="absolute inset-0 size-full bg-sheet object-contain" />}
+        {screen && <Image src={screen.src} alt={screen.alt} sizes="(width >= 40rem) 27rem, 90vw" className="absolute inset-0 size-full bg-sheet object-contain" />}
         {["-top-1 -left-1", "-top-1 -right-1 rotate-90", "-right-1 -bottom-1 rotate-180", "-bottom-1 -left-1 -rotate-90"].map((corner) => (
           <svg key={corner} viewBox="0 0 28 28" aria-hidden className={`absolute w-[8%] ${corner}`}>
             <path d="M0 0H28L0 28Z" className="fill-[color-mix(in_oklab,var(--color-manila)_62%,var(--color-brown))]" />
@@ -459,7 +462,7 @@ function OpenFolder({ file, away }: { file: CaseFile; away: boolean }) {
         </div>
         <div
           data-page
-          className="px-10 pt-7 lg:paper lg:sheet-shadow lg:absolute lg:inset-x-3.5 lg:top-[calc(7.33cqw+0.875rem)] lg:right-2 lg:bottom-3.5 lg:overflow-x-hidden lg:overflow-y-auto lg:bg-sheet lg:px-9 lg:pt-6 lg:pb-5"
+          className="px-10 pt-5 sm:pt-7 lg:paper lg:sheet-shadow lg:absolute lg:inset-x-3.5 lg:top-[calc(7.33cqw+0.875rem)] lg:right-2 lg:bottom-3.5 lg:overflow-x-hidden lg:overflow-y-auto lg:bg-sheet lg:px-9 lg:pt-6 lg:pb-5"
         >
           <div data-ink className="lg:flex lg:min-h-full lg:flex-col">
             <div className="relative">
@@ -532,14 +535,14 @@ function OpenFolder({ file, away }: { file: CaseFile; away: boolean }) {
               </ul>
             </div>
             {file.screen && (
-              <figure data-tip={file.tips.screen} className="mt-5 max-w-[30rem]">
+              <figure data-tip={file.tips.screen} className="mt-5 max-w-[30rem] max-sm:-mx-4">
                 <Mount screen={file.screen} />
                 {file.detail && (
                   <div className="mt-3">
                     <Mount screen={file.detail} />
                   </div>
                 )}
-                <figcaption className="mt-2 text-[0.9375rem] leading-snug text-muted-brown">{file.screen.caption}</figcaption>
+                <figcaption className="mt-2 text-[0.9375rem] max-sm:px-4 leading-snug text-muted-brown">{file.screen.caption}</figcaption>
               </figure>
             )}
 

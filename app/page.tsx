@@ -28,7 +28,7 @@ const [[, , , aboutFiles], [, , , aboutTimeline], , , [, , , aboutRequest]] = se
 const content = { "case-files": <CaseFiles />, "service-forms": <ServiceForms />, notes: <Investigation />, request: <Request /> };
 
 // Under the header only what he and a two-line note need of it is left, the rest slides behind.
-const shelf = "shelf:paper shelf:sticky shelf:top-18 shelf:z-10 shelf:-mx-4 shelf:bg-cream shelf:px-4";
+const shelf = "shelf:paper shelf:sticky shelf:top-9 shelf:z-10 shelf:-mx-4 shelf:bg-cream shelf:px-4";
 
 // Plays the opening once per session, never for reduced motion or deep links.
 // The timeout reveals the page anyway if the app's JavaScript is slow or fails.
@@ -62,9 +62,10 @@ export default function Home() {
       <Guide />
 
       <div id="page" className="overflow-x-clip">
-        <header className="paper sticky top-0 z-40 border-b border-brown/25 bg-cream">
+        {/* below lg it has two rows, and only the links stay when the page scrolls */}
+        <header className="paper sticky top-0 z-40 border-b border-brown/25 bg-cream max-lg:-top-10">
           <div className="mx-auto flex max-w-[90rem] flex-wrap items-center gap-x-3 px-4 max-[359px]:gap-x-2 sm:gap-x-6 sm:px-10 lg:py-1">
-            <a href="#home" data-tip="Back to the top, where I start the day." className="mr-auto flex min-h-11 items-center font-display text-[1.0625rem] font-semibold max-[359px]:text-[0.9375rem] sm:text-xl">
+            <a href="#home" data-tip="Back to the top, where I start the day." className="mr-auto flex min-h-10 items-center font-display text-[1.0625rem] lg:min-h-11 font-semibold max-[359px]:text-[0.9375rem] sm:text-xl">
               Satyam Nirala
             </a>
             <nav
@@ -76,7 +77,7 @@ export default function Home() {
                   key={id}
                   href={`#${id}`}
                   data-tip={tip}
-                  className="flex min-h-11 items-center px-1.5 decoration-maroon decoration-2 underline-offset-4 hover:underline"
+                  className="relative flex min-h-10 items-center px-1.5 after:absolute after:inset-x-0 after:-inset-y-0.5 lg:min-h-11 decoration-maroon decoration-2 underline-offset-4 hover:underline"
                 >
                   {title}
                 </a>
@@ -95,19 +96,19 @@ export default function Home() {
         <main className="mx-auto max-w-[90rem] px-4 sm:px-10">
           <section
             id="home"
-            className="grid gap-y-5 border-b border-brown/20 pt-4 pb-8 sm:gap-y-9 sm:pt-10 lg:grid-cols-[6.5rem_minmax(0,1fr)_minmax(0,1fr)] lg:gap-y-0 lg:py-0"
+            className="grid grid-cols-1 gap-y-4 border-b border-brown/20 pt-3.5 pb-4 max-lg:scroll-mt-11 sm:gap-y-9 sm:pb-8 sm:pt-10 lg:grid-cols-[6.5rem_minmax(0,1fr)_minmax(0,1fr)] lg:gap-y-0 lg:py-0"
           >
             <div data-tip="Satyam designs the tools and writes the code too, so nothing gets lost in between." className="lg:col-start-2 lg:border-l lg:border-maroon/35 lg:pt-16 lg:pb-11 lg:pl-8">
               <h1
                 data-reveal
                 className="font-display text-[clamp(2.125rem,10.8vw,4.5rem)] leading-[0.92] font-semibold tracking-[-0.03em] lg:text-[clamp(2.75rem,8vw-2rem,5.5rem)]"
               >
-                <span className="whitespace-nowrap">Product-minded</span> builder.
+                Product-minded builder.
               </h1>
               <p data-reveal className="mt-3 text-lg leading-snug text-balance sm:mt-4 text-muted-brown sm:text-xl lg:mt-10 lg:border-t lg:border-brown/20 lg:pt-8 lg:pr-8 lg:text-[1.375rem]">
                 I design and build AI tools, and put them online.
               </p>
-              <div data-reveal className="mt-4 flex gap-3 sm:mt-6 lg:mt-10">
+              <div data-reveal className="mt-4 flex flex-wrap gap-3 sm:mt-6 lg:mt-10">
                 <a href="#case-files" data-tip={aboutFiles} className="btn btn-primary flex-1 px-3 sm:flex-none sm:px-6">
                   Open Case Files
                 </a>
@@ -120,38 +121,31 @@ export default function Home() {
             {/* No transform or z-index on this wrapper: Mr. Clock has to rise above the opening overlay from here. */}
             <div className="relative lg:col-start-3 lg:mt-28 lg:mb-11">
               {/* Folders ignore the pointer so the see-through corner of one never blocks the tab behind it. */}
-              <div className="pointer-events-none relative">
+              <div className="pointer-events-none relative max-sm:-mx-2">
                 <div data-folder className="absolute inset-x-0 top-0 bottom-3">
                   <div className="folder rotate-[-2.2deg]">
                     <Folder tab={2} name="RouteWise" href="#case-files" tip="RouteWise plans delivery rounds, one route per rider. Its folder is further down." />
                   </div>
                 </div>
-                <div data-folder className="absolute inset-x-0 top-5 bottom-1 lg:top-[1.625rem]">
+                <div data-folder className="absolute inset-x-0 top-6 bottom-1 sm:top-5 lg:top-[1.625rem]">
                   <div className="folder rotate-[1.5deg]">
                     <div className="paper sheet-shadow absolute top-[9%] right-[-1.5%] bottom-[8%] left-[30%] rotate-[-2.6deg] bg-sheet" />
                     <Folder tab={1} name="SoundLikeMe" href="#case-files" tip="SoundLikeMe drafts LinkedIn posts in your own voice. Its folder is further down." />
                   </div>
                 </div>
-                <div data-folder className="relative pt-10 lg:pt-[3.25rem]">
+                <div data-folder className="relative pt-12 sm:pt-10 lg:pt-[3.25rem]">
                   <div className="folder rotate-[-0.8deg]">
                     <div className="paper sheet-shadow absolute top-[9.5%] right-[-1%] bottom-[5%] left-[40%] rotate-[1.8deg] bg-sheet" />
                     <Folder tab={0} name="DataPilot" href="#case-files" tip="DataPilot answers data questions in plain English. Its folder is further down." />
-                    <div className="relative pt-[11.5%] pr-[6%] pb-[8%] pl-[15%] lg:pb-[7%]">
+                    <div className="relative pt-[11.5%] pr-[5%] pb-11 pl-[9%] sm:pr-[6%] sm:pb-[8%] sm:pl-[15%] lg:pb-[7%]">
                       <div data-paper data-tip="Every folder has the problem, what was built, and proof you can check." className="pointer-events-auto">
-                        <div className="paper sheet-shadow relative rotate-[1.6deg] bg-sheet px-[8%] pt-6 pb-[5%] lg:pt-9">
+                        <div className="paper sheet-shadow relative rotate-[1.6deg] bg-sheet px-[8%] pt-6 pb-[6%] lg:pt-9 lg:pb-[8%]">
                           <Paperclip />
-                          <h2 className="font-display text-[clamp(1.625rem,7.4vw,2.75rem)] leading-[0.98] font-semibold tracking-[-0.02em] lg:text-[clamp(1.75rem,3.1vw,2.875rem)]">
+                          <h2 className="font-display text-[clamp(1.625rem,8.4vw,2.75rem)] leading-[0.98] font-semibold tracking-[-0.02em] lg:text-[clamp(1.75rem,3.1vw,2.875rem)]">
                             Real products. <span className="block">Useful systems.</span>
                           </h2>
-                          <p className="mt-3 leading-snug text-muted-brown max-sm:hidden">
+                          <p className="mt-3 border-t border-brown/15 pt-3 leading-snug text-muted-brown lg:mt-5 lg:pt-4">
                             Open a folder to see how each one was built.
-                          </p>
-                          <div className="mt-3 h-11 border-y border-brown/15 sm:mt-4 sm:h-13" />
-                          <p
-                            data-stamp
-                            className="stamp ink absolute right-[5%] bottom-[8%] -rotate-[7deg] border-[5px] px-3 py-0.5 text-[clamp(1.375rem,6vw,2rem)] tracking-[0.08em] lg:text-[clamp(1.5rem,2.3vw,2.125rem)]"
-                          >
-                            Approved
                           </p>
                         </div>
                       </div>
@@ -161,8 +155,8 @@ export default function Home() {
 
               </div>
 
-              {/* He is at the start of his lane. On a phone the row above is kept short enough for him to be on the first screen. */}
-              <div className="-mt-4 -mr-(--out) flex justify-end max-lg:-mb-5 sm:max-lg:-mt-1 sm:max-lg:-mb-9 lg:absolute lg:right-0 lg:bottom-[calc(100%+0.25rem)] lg:mt-0">
+              {/* He is at the start of his lane. On a phone he sits in front of the pile, so that both are on the first screen. */}
+              <div className="-mt-13 sm:-mt-4 -mr-(--out) flex justify-end max-lg:-mb-5 sm:max-lg:-mt-1 sm:max-lg:-mb-9 lg:absolute lg:right-0 lg:bottom-[calc(100%+0.25rem)] lg:mt-0">
                 <Perch id="home" says="Start with the case files.">
                   {/* above all there is on the page, also the header: nothing may ever cover him */}
                   <div data-clock className="pointer-events-none absolute z-45 w-(--clock)">
@@ -194,7 +188,7 @@ export default function Home() {
                     </button>
                     <Note
                       data-bubble
-                      className="absolute bottom-2 left-[calc(100%+0.75rem)] max-lg:in-[dialog]:max-w-[calc(100vw-11rem)] lg:bottom-18 lg:in-[dialog]:bottom-8"
+                      className="absolute bottom-2 left-[calc(100%+0.75rem)] max-lg:in-[dialog]:max-w-[calc(100vw-10.25rem)] lg:bottom-18 lg:in-[dialog]:bottom-8"
                     >
                       <span data-line aria-live="polite">Start with the case files.</span>
                     </Note>
@@ -203,13 +197,13 @@ export default function Home() {
               </div>
             </div>
 
-            <div data-tip="Satyam’s work is filed under three things: websites, agents and business tools." className="flex justify-between gap-6 border-t border-brown/20 pt-6 text-[0.8125rem] leading-relaxed text-muted-brown max-lg:pr-(--lane) lg:col-start-1 lg:row-start-1 lg:flex-col lg:border-0 lg:py-11">
-              <p className="font-mono">File No. 001</p>
-              <dl className="max-lg:text-right">
+            <div data-tip="Satyam’s work is filed under three things: websites, agents and business tools." className="flex justify-between gap-6 border-t border-brown/20 pt-4 sm:pt-6 text-[0.8125rem] leading-relaxed text-muted-brown max-lg:pr-(--lane) lg:col-start-1 lg:row-start-1 lg:flex-col lg:border-0 lg:py-11">
+              <p className="font-mono whitespace-nowrap">File No. 001</p>
+              <dl className="text-balance max-lg:text-right">
                 <dt className="font-mono">Filed under</dt>
-                <dd>Websites</dd>
-                <dd>Agents</dd>
-                <dd>Business tools</dd>
+                <dd className="max-sm:inline">Websites<span className="sm:hidden">, </span></dd>
+                <dd className="max-sm:inline">Agents<span className="sm:hidden">, </span></dd>
+                <dd className="max-sm:inline">Business tools</dd>
               </dl>
             </div>
           </section>
@@ -219,8 +213,8 @@ export default function Home() {
             if (id === "timeline") return <Timeline key={id} roof={roof} />;
             return (
               // the scroll margin keeps whatever has the focus out from under the shelf
-              <section key={id} id={id} className="min-h-[75svh] shelf:[&_:is(a,button)]:scroll-mt-26">
-                <div className={`pt-24 lg:pt-34 ${shelf}`}>{roof}</div>
+              <section key={id} id={id} className="min-h-[75svh] shelf:[&_:is(a,button)]:scroll-mt-20">
+                <div className={`pt-18 sm:pt-24 lg:pt-34 ${shelf}`}>{roof}</div>
                 {content[id]}
               </section>
             );

@@ -144,7 +144,7 @@ export function Request() {
 
   return (
     // the scroll margins keep whatever has the focus, and its label, out from under the header and the shelf
-    <div ref={desk} className="isolate grid grid-cols-1 pb-28 lane:pr-(--lane) lg:pb-32 [&_:is(a,button,input,textarea)]:scroll-mt-10 shelf:[&_:is(a,button,input,textarea)]:scroll-mt-32 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:grid-rows-[auto_1fr] lg:gap-x-14">
+    <div ref={desk} className="isolate grid grid-cols-1 pb-18 sm:pb-28 lane:pr-(--lane) lg:pb-32 [&_:is(a,button,input,textarea)]:scroll-mt-10 shelf:[&_:is(a,button,input,textarea)]:scroll-mt-26 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:grid-rows-[auto_1fr] lg:gap-x-14">
       <div className="pt-6 lg:pt-7">
         <p className="font-mono text-sm font-semibold tracking-[0.06em] text-muted-brown">FILE A REQUEST</p>
         <h2 className="mt-1 font-display text-4xl leading-[1.02] font-semibold tracking-[-0.02em] text-balance lg:text-5xl">
@@ -152,7 +152,7 @@ export function Request() {
         </h2>
       </div>
 
-      <div data-book className="relative z-10 mt-8 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-11 lg:self-start">
+      <div data-book className="relative z-10 mt-6 sm:mt-8 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-11 lg:self-start">
         {/* under the top sheet, and bound with it at the top: the copy, and the carbon paper */}
         <div className="card sheet-shadow absolute inset-0 origin-top translate-y-2 rotate-[0.5deg] bg-manila" />
         <div className="sheet-shadow absolute inset-0 origin-top translate-y-1 -rotate-[0.25deg] bg-muted-brown" />
@@ -167,13 +167,13 @@ export function Request() {
           </div>
           <div className="mt-1.5 border-t-2 border-dotted border-brown/35" />
 
-          <div className="grid grid-cols-1 gap-x-8 gap-y-3 px-4 pt-5 pb-6 sm:grid-cols-2 sm:px-8 sm:pt-6 sm:pb-8">
+          <div className="grid grid-cols-1 gap-x-8 gap-y-0.5 px-4 pt-3 pb-5 sm:grid-cols-2 sm:gap-y-3 sm:px-8 sm:pt-6 sm:pb-8">
             <Field id="name" label="Name" tip={tips.name} wrong={wrong.name}>
-              {(props) => <input {...props} type="text" maxLength={100} autoComplete="name" className={`${line} h-11`} />}
+              {(props) => <input {...props} type="text" maxLength={100} autoComplete="name" className={`${line} h-10 sm:h-11`} />}
             </Field>
             <Field id="contact" label="Email or WhatsApp" tip={tips.contact} wrong={wrong.contact}>
               {(props) => (
-                <input {...props} type="text" maxLength={254} inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} className={`${line} h-11`} />
+                <input {...props} type="text" maxLength={254} inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} className={`${line} h-10 sm:h-11`} />
               )}
             </Field>
 
@@ -181,7 +181,7 @@ export function Request() {
               <legend className={label}>Tick one to start</legend>
               <div className="-mx-1 grid grid-cols-[auto_auto] justify-between md:grid-cols-[repeat(4,auto)] lg:max-xl:grid-cols-[auto_auto] lg:max-xl:justify-start lg:max-xl:gap-x-8">
                 {Object.keys(starters).map((about) => (
-                  <label key={about} data-tip={`Tick it and I start the line for you: “${starters[about].trim()}”`} className="flex min-h-12 cursor-pointer items-center gap-2.5 px-1 font-semibold max-[389px]:text-[0.9375rem] min-[360px]:whitespace-nowrap">
+                  <label key={about} data-tip={`Tick it and I start the line for you: “${starters[about].trim()}”`} className="flex min-h-12 cursor-pointer items-center gap-2.5 px-1 font-semibold max-[389px]:text-[0.9375rem]">
                     <span className="relative">
                       <input
                         type="radio"
@@ -212,10 +212,10 @@ export function Request() {
               {(props) => (
                 <textarea
                   {...props}
-                  rows={3}
+                  rows={2}
                   maxLength={5000}
                   onFocus={(e) => e.currentTarget.scrollIntoView({ block: "nearest" })} // Chrome leaves out the scroll margin of a textarea
-                  className={`${line} rules field-sizing-content min-h-24 resize-none leading-8`}
+                  className={`${line} rules field-sizing-content min-h-16 resize-none leading-8 sm:min-h-24`}
                 />
               )}
             </Field>
@@ -236,7 +236,7 @@ export function Request() {
       {text ? (
         <Copy ref={copy} text={text} subject={`Request from ${fields!.name}${fields!.about ? `: ${fields!.about}` : ""}`} />
       ) : (
-        <div className="mt-14 lg:mt-10">
+        <div className="mt-8 sm:mt-14 lg:mt-10">
           <p className="text-lg">Or skip the form and write to me directly.</p>
           <div className="mt-3 flex gap-3">
             <a href={`mailto:${EMAIL}`} data-tip={tips.email} className="btn flex-1 sm:flex-none">

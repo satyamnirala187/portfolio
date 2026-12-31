@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { gsap } from "@/lib/gsap";
-import { Stamp } from "./case-files";
 
 // `tip` is what Mr. Clock adds to it
 const forms = [
@@ -30,25 +29,16 @@ const forms = [
   },
 ];
 
-const HIT = 0.26; // seconds until Mr. Clock's hand comes down. The stamp takes two frames less, which is what it needs to get going
 const tilts = ["-rotate-[0.6deg]", "rotate-[0.5deg] lg:mt-6", "-rotate-[0.3deg] lg:mt-2"];
 
-// Request slips, each on its manila carbon copy. Pointing at one, tapping it or tabbing into it has it approved.
+// Request slips, each on its manila carbon copy.
 export function ServiceForms() {
-  const [picked, setPicked] = useState(-1);
   const list = useRef<HTMLUListElement>(null);
 
-  const pick = (i: number) => {
-    if (i === picked) return;
-    setPicked(i);
-    window.dispatchEvent(new CustomEvent("stamp", { detail: HIT }));
-  };
-  const drop = (i: number) => setPicked((now) => (now === i ? -1 : now));
-
-  // The scroll slides the slips up onto the desk.
+  // The scroll slides the slips up onto the desk, on small screens in globals.css.
   useEffect(() => {
     const mm = gsap.matchMedia();
-    mm.add("(prefers-reduced-motion: no-preference)", () => {
+    mm.add("(prefers-reduced-motion: no-preference) and (width >= 64rem)", () => {
       gsap.utils.toArray<HTMLElement>("[data-slip]", list.current).forEach((slip, i) => {
         gsap.from(slip, {
           y: 80 + 40 * i,
@@ -70,20 +60,12 @@ export function ServiceForms() {
         </h2>
       </div>
 
-      <ul ref={list} className="mx-auto mt-10 grid max-w-[30rem] gap-y-12 pb-16 lg:mt-9 lg:max-w-none lg:grid-cols-3 lg:gap-x-7 lg:pr-(--lane) lg:pb-20 xl:gap-x-10">
+      <ul ref={list} className="mx-auto mt-6 grid max-w-[30rem] gap-y-7 pb-6 sm:mt-10 sm:gap-y-12 sm:pb-16 lg:mt-9 lg:max-w-none lg:grid-cols-3 lg:gap-x-7 lg:pr-(--lane) lg:pb-20 xl:gap-x-10">
         {forms.map((form, i) => (
-          <li
-            key={form.name}
-            data-tip={form.tip}
-            onPointerEnter={(e) => e.pointerType !== "touch" && pick(i)}
-            onPointerLeave={(e) => e.pointerType !== "touch" && drop(i)}
-            onClick={() => pick(i)}
-            onFocus={(e) => e.target.matches(":focus-visible") && pick(i)}
-            onBlur={() => drop(i)}
-          >
+          <li key={form.name} data-tip={form.tip}>
             <div data-slip>
               <div className={tilts[i]}>
-                <Slip {...form} no={i + 1} approved={i === picked} />
+                <Slip {...form} no={i + 1} />
               </div>
             </div>
           </li>
@@ -93,28 +75,19 @@ export function ServiceForms() {
   );
 }
 
-function Slip({ no, name, line, who, includes, past, approved }: (typeof forms)[number] & { no: number; approved: boolean }) {
-  const row = "grid grid-cols-[5.5rem_1fr] border-b border-brown/15 last:border-b-0 *:py-2.5 [&>dt]:pl-3 [&>dd]:pr-4 [&>dd]:pl-3.5 [&>dt]:font-mono [&>dt]:text-[0.8125rem] [&>dt]:leading-6 [&>dt]:text-muted-brown";
+function Slip({ no, name, line, who, includes, past }: (typeof forms)[number] & { no: number }) {
+  // one column on a phone, and beside a margin for the labels where there is room for one
+  const row = "border-b border-brown/15 py-2.5 last:border-b-0 max-sm:pl-6 sm:grid sm:grid-cols-[5.5rem_1fr] sm:[&>dt]:pl-3 [&>dd]:pr-4 sm:[&>dd]:pl-3.5 [&>dt]:font-mono [&>dt]:text-[0.8125rem] [&>dt]:leading-6 [&>dt]:text-muted-brown";
 
   return (
     <article className="relative">
       <div className="card sheet-shadow absolute inset-0 translate-x-1 translate-y-1.5 rotate-[1.1deg] bg-manila" />
       <div className="paper sheet-shadow relative bg-sheet">
         {/* the margin, ruled in red */}
-        <div className="absolute inset-y-0 left-[5.5rem] w-px bg-maroon/35" />
+        <div className="absolute inset-y-0 left-3 w-px bg-maroon/35 sm:left-[5.5rem]" />
 
-        <div className="flex min-h-16 flex-wrap items-center justify-between gap-x-2 border-b-[3px] border-double border-brown/40 py-2 pr-3 pl-[6.375rem]">
-          <p className="font-mono text-[0.8125rem] font-semibold">Form No. 0{no}</p>
-          {/* without scripts or with reduced motion it is already stamped */}
-          <div aria-hidden>
-            <Stamp
-              className={`-rotate-[5deg] text-xl transition-[opacity,scale] duration-100 ease-in ${approved ? "delay-[120ms]" : "motion-safe:[@media(scripting:enabled)]:scale-150 motion-safe:[@media(scripting:enabled)]:opacity-0"}`}
-            >
-              Approved
-            </Stamp>
-          </div>
-        </div>
-        <div className="border-b border-brown/15 pt-4 pr-4 pb-4 pl-[6.375rem]">
+        <p className="border-b-[3px] border-double border-brown/40 py-3 pr-3 pl-6 font-mono text-[0.8125rem] font-semibold sm:pl-[6.375rem]">Form No. 0{no}</p>
+        <div className="border-b border-brown/15 pt-4 pr-4 pb-4 pl-6 sm:pl-[6.375rem]">
           <h3 className="font-display text-[1.75rem] leading-none font-semibold tracking-[-0.02em] xl:text-[2rem]">{name}</h3>
           <p className="mt-2 text-lg leading-snug text-pretty">{line}</p>
         </div>
@@ -150,7 +123,7 @@ function Slip({ no, name, line, who, includes, past, approved }: (typeof forms)[
           )}
         </dl>
         {/* the stub, to tear off and send in */}
-        <div className="border-t-2 border-dashed border-brown/30 py-4 pr-4 pl-[6.375rem]">
+        <div className="border-t-2 border-dashed border-brown/30 py-3.5 pr-3 pl-6 sm:py-4 sm:pr-4 sm:pl-[6.375rem]">
           <a
             href="#request"
             data-tip={`Takes you to the form, with ${name} already ticked.`}

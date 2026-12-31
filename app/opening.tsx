@@ -82,7 +82,7 @@ export function Opening() {
         .to("[data-desk]", { autoAlpha: 0, duration: 0.25, ease: "power1.out" }, LEAVE)
         .to("#opening", { autoAlpha: 0, duration: 0.35, ease: "power1.inOut" }, LEAVE + 0.1)
         .from("[data-reveal]", { y: (i) => [28, 14, 10][i], autoAlpha: 0, duration: 0.6, stagger: 0.07, ease: "power3.out" }, "<")
-        // folders drop back to front, then the sheet, then he lands on the pile, and the stamp hits last
+        // folders drop back to front, then the sheet, then he lands on the pile
         .from(
           "[data-folder]",
           { y: (i) => [44, 72, 104][i], rotation: (i) => [-4, 5, -3][i], duration: 0.6, stagger: 0.05, ease: "power3.out" },
@@ -98,7 +98,6 @@ export function Opening() {
           [],
           LANDING,
         )
-        .from("#home [data-stamp]", { scale: 1.7, autoAlpha: 0, duration: 0.16, ease: "power3.in" }, LANDING)
         // guide.tsx takes over. It measures the whole page first, so not in the frame he lands in.
         .call(() => window.dispatchEvent(new Event("opening-done")), [], LANDING + 0.2);
 

@@ -11,7 +11,7 @@ const poses: Record<string, { arm: number[]; lean: number[] }> = {
   home: wave,
   "case-files": point,
   timeline: { arm: [-18], lean: [3, -2, 2, 0] },
-  "service-forms": { arm: [26, 26, -96], lean: [2, 2, -2, 0] }, // stamp
+  "service-forms": point,
   notes: { arm: [10], lean: [-4] }, // curious
   request: { arm: [-132, -120, -128], lean: [-3] }, // down at the form
   folder: { arm: [-112, -100, -108], lean: [-3, -2] }, // his hand comes down with the stamp
@@ -55,7 +55,7 @@ const covers = (boxes: DOMRect[], x: number, y: number, w: number, h: number, fr
 // reaches the header he floats down his lane to the next one, and the scroll position alone decides where on the way he is.
 // A nav click takes him straight to the target, and dragging holds him in place until the next seat scrolls in.
 // Put down on an edge, he sits there, and that spot is his seat on it from then on. An open case file (case-files.tsx)
-// calls him over with a "folder" event, and a service form (service-forms.tsx) has him stamp with a "stamp" event.
+// calls him over with a "folder" event, and the request form (request.tsx) has him stamp with a "stamp" event.
 // Asked about anything with a [data-tip], he points at it and his note says that instead.
 export function Guide() {
   const lenis = useLenis();
@@ -107,7 +107,9 @@ export function Guide() {
       const measure = () => {
         const padding = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop);
         const max = ScrollTrigger.maxScroll(window);
-        screen = { width: document.documentElement.clientWidth, height: window.innerHeight, top: find("header").getBoundingClientRect().bottom };
+        const header = find("header");
+        const top = header.offsetHeight + parseFloat(getComputedStyle(header).top); // of what stays while scrolling
+        screen = { width: document.documentElement.clientWidth, height: window.innerHeight, top };
         sink = clock.offsetHeight * LEGS;
         stops = [];
         gsap.utils.toArray<HTMLElement>("#page [data-perch]").forEach((perch) => {
@@ -133,7 +135,7 @@ export function Guide() {
           const ride = Math.min(screen.height * 0.45, (there - before) * 0.55);
           // no flight is a dash: a long way down lands later
           const land = last ? Math.min(there, Math.max(there - ride, before + (y - last.y - last.held) / 2)) : there - ride;
-          stops.push({ x, y, at: Math.min(max, met + held), land, link: clamp(0, max, top - padding), stuck, held, from, to, perch });
+          stops.push({ x, y, at: Math.min(max, met + held), land, link: clamp(0, max, top - padding - parseFloat(getComputedStyle(section).scrollMarginTop)), stuck, held, from, to, perch });
         });
         if (held) Object.assign(held, inside(held));
       };
@@ -672,7 +674,7 @@ export function Guide() {
         else getUp(!standing);
       };
 
-      // His hand comes down `hit` seconds from now, together with the stamp on a form.
+      // His hand comes down `hit` seconds from now, together with the stamp on the request.
       const strike = (e: Event) => {
         if (grab || still) return;
         const hit = (e as CustomEvent<number>).detail;
