@@ -18,19 +18,22 @@ export function Investigation() {
   useEffect(() => {
     const mm = gsap.matchMedia();
     mm.add("(prefers-reduced-motion: no-preference)", () => {
+      // GSAP asks for the pad's height again while it cleans up, when React has already emptied the ref
+      const book = pad.current;
+      if (!book) return;
       // both are done just before the section arrives under the header, however low the screen is
-      const section = pad.current!.closest("section");
+      const section = book.closest("section");
       const arrival = (px: number) => () => `top ${Math.max(120, innerHeight * 0.2) - px}`;
       gsap.fromTo(
         "[data-flap]",
-        { autoAlpha: 1, rotationX: 0, transformPerspective: () => 6 * pad.current!.offsetHeight },
+        { autoAlpha: 1, rotationX: 0, transformPerspective: () => 6 * (book.offsetHeight || 500) },
         {
           rotationX: 110, // past edge-on its back is hidden: it has gone behind the pad
           ease: "sine.inOut",
-          scrollTrigger: { trigger: pad.current, start: "top 90%", endTrigger: section, end: arrival(0), scrub: true, invalidateOnRefresh: true },
+          scrollTrigger: { trigger: book, start: "top 90%", endTrigger: section, end: arrival(0), scrub: true, invalidateOnRefresh: true },
         },
       );
-      gsap.from(pad.current!.querySelector("[data-stamp]"), {
+      gsap.from(book.querySelector("[data-stamp]"), {
         scale: 1.7,
         autoAlpha: 0,
         duration: 0.16,

@@ -279,7 +279,7 @@ function Copy({ ref, text, subject }: { ref: React.Ref<HTMLElement>; text: strin
       setFailed(false);
     } catch {
       // no permission, or the page is not on https: the visitor copies it by hand
-      getSelection()?.selectAllChildren(typed.current!);
+      if (typed.current) getSelection()?.selectAllChildren(typed.current); // gone if the form was changed meanwhile
       setFailed(true);
     }
   };

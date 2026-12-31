@@ -569,7 +569,7 @@ export function Guide() {
 
       const leap = (e: MouseEvent) => {
         const hash = (e.target as Element).closest("a")?.hash;
-        const to = stops.findIndex(({ perch }) => `#${perch.closest("section")!.id}` === hash);
+        const to = stops.findIndex(({ perch }) => `#${perch.closest("section")?.id}` === hash); // none for a seat that a hot reload has replaced
         if (still || to < 0 || Math.abs(stops[to].link - lastScroll) < 2) return;
         back?.kill();
         if (held) gsap.killTweensOf(held);
