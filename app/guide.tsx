@@ -5,7 +5,7 @@ import { useLenis } from "lenis/react";
 import { gsap, ScrollTrigger } from "@/lib/gsap";
 
 // What he does once he has sat down. Arm 0 is the raised hand and negative swings it out to the left; lean tilts him over his seat.
-const wave = { arm: [16, 0, 16, 0, 16, 0], lean: [0] };
+const wave = { arm: [30, -12, 28, -10, 26, 0], lean: [0] };
 const point = { arm: [-92, -82, -88], lean: [-2] };
 const poses: Record<string, { arm: number[]; lean: number[] }> = {
   home: wave,
@@ -67,16 +67,20 @@ export function Guide() {
     mm.add({ still: "(prefers-reduced-motion: reduce)", moving: "(prefers-reduced-motion: no-preference)" }, ({ conditions }) => {
       const still = conditions!.still;
       const { clamp } = gsap.utils;
-      const [clock, handle, body, arm, shadow, note, text] = [
+      const [clock, handle, body, arm, elbow, folder, shadow, note, text] = [
         "[data-clock]",
         "[data-clock-handle]",
         "[data-clock-body]",
         "[data-clock-arm]",
+        "[data-clock-elbow]",
+        "[data-clock-folder]",
         "[data-shadow]",
         "[data-bubble]",
         "[data-line]",
       ].map(find);
       const legs = gsap.utils.toArray<HTMLElement>("[data-clock-leg]");
+      const eyes = gsap.utils.toArray<HTMLElement>("[data-clock-eye]");
+      const layers = gsap.utils.toArray<HTMLElement>("[data-turn]");
       const home = clock.parentElement!;
 
       let trigger: ScrollTrigger | undefined;
@@ -100,6 +104,7 @@ export function Guide() {
       let seated = true;
       let flying = false;
       let bob: gsap.core.Tween | undefined;
+      let pointer: Point | undefined; // of a mouse, on the screen
       let impact = 0; // how hard he lands, 0 to 1: only after being carried or sent somewhere
 
       // --- where the scroll puts him
@@ -302,7 +307,27 @@ export function Guide() {
       // Lifted, tilted, pushed along by the water, standing or sitting, and afloat or on something solid.
       // The bob never stops, so it also draws the others: it rocks him while he floats, and swings his legs while he sits.
       const air = { up: 0, tilt: 0, drift: 0, stand: 0, afloat: 0, bob: 0 };
+      const reach = { turn: 0 }; // of his arm. A small wave comes from the elbow, which follows a little late, and a long reach from the shoulder
+      const face = { x: 0, y: 0 }; // where he is turned to, -1 to 1
+      const slides = layers.map((layer) => {
+        const [x, y] = layer.dataset.turn!.split(" ").map(Number);
+        const [setX, setY] = [gsap.quickSetter(layer, "xPercent"), gsap.quickSetter(layer, "yPercent")];
+        return () => {
+          setX(x * face.x);
+          setY(y * face.y);
+        };
+      });
+      let drawn = { ...face };
+      let bent = 0;
       const carry = () => {
+        const bend = 0.7 * clamp(-30, 30, reach.turn);
+        gsap.set(arm, { rotation: reach.turn - bend });
+        if (still) gsap.set(elbow, { rotation: bend });
+        else if (bend !== bent) follow((bent = bend));
+        if (face.x !== drawn.x || face.y !== drawn.y) {
+          drawn = { ...face };
+          slides.forEach((slide) => slide());
+        }
         const seat = 1 - air.stand;
         const rotation = air.tilt + (1.6 * air.bob - 0.8) * air.afloat;
         gsap.set(handle, { y: sink * seat - 18 * air.up + air.drift - 4 * air.bob * air.afloat, scale: 1 + 0.07 * air.up, rotation });
@@ -322,6 +347,29 @@ export function Guide() {
       const push = gsap.quickTo(air, "drift", { duration: 0.7, ease: "power2.out" });
       const afloat = gsap.quickTo(air, "afloat", { duration: 0.5, ease: "power2.out" });
       const upright = gsap.quickTo(air, "stand", { duration: 0.45, ease: "power2.inOut" });
+      const follow = gsap.quickTo(elbow, "rotation", { duration: 0.18, ease: "power2.out" });
+      const turnX = gsap.quickTo(face, "x", { duration: 0.5, ease: "power3.out" });
+      const turnY = gsap.quickTo(face, "y", { duration: 0.5, ease: "power3.out" });
+      const sway = gsap.quickTo(folder, "rotation", { duration: 0.95, ease: "power3.out" });
+      const look = (x: number, y: number) => {
+        turnX(clamp(-1, 1, x));
+        turnY(clamp(-1, 1, y));
+        sway(-3.2 * clamp(-1, 1, x));
+      };
+      // He looks at what he is asked about, or else at the pointer.
+      const watch = () => {
+        const box = asked && asked !== handle && asked.getBoundingClientRect();
+        const goal = box ? { x: box.x + box.width / 2, y: box.y + box.height / 2 } : pointer;
+        if (!goal) return look(0, 0);
+        look((goal.x - at.x - clock.offsetWidth / 2) / (screen.width / 2), (goal.y - at.y - clock.offsetHeight / 2) / (screen.height / 2));
+      };
+      let lids: gsap.core.Timeline | undefined;
+      const blink = () => {
+        lids = gsap
+          .timeline({ delay: gsap.utils.random(2.4, 5.6), onComplete: blink })
+          .to(eyes, { scaleY: 0.07, duration: 0.07, ease: "power2.in" })
+          .to(eyes, { scaleY: 1, duration: 0.12, ease: "power2.out" }, "+=0.03");
+      };
       const stand = (up: boolean) => {
         standing = up;
         if (!still) return void upright(up ? 1 : 0);
@@ -333,6 +381,8 @@ export function Guide() {
         rise(up);
         tilt(clamp(-10, 10, lean));
         push(clamp(-20, 20, drift));
+        if (up) look(lean / 10, drift / 20); // the way he is going
+        else watch();
       };
 
       let act: gsap.core.Timeline | undefined;
@@ -346,17 +396,19 @@ export function Guide() {
         flying = true;
         stand(!!visit); // on a folder he is at work, everywhere else he sits
         perform()
-          .to(arm, { rotation: -24, duration: 0.5, ease: "sine.inOut" })
+          .to(reach, { turn: -24, duration: 0.5, ease: "sine.inOut" })
           .to(body, { rotation: 0, scaleX: 1, scaleY: 1, duration: 0.4, ease: "sine.inOut" }, 0);
       };
 
       // His hand reaches for the nearest point of what he is asked about, and he leans that way.
       const aim = (el: HTMLElement) => {
         const box = el.getBoundingClientRect();
-        const [x, y] = [at.x + clock.offsetWidth * 0.23, at.y + clock.offsetHeight * 0.47];
+        const [x, y] = [at.x + clock.offsetWidth * 0.3, at.y + clock.offsetHeight * 0.48];
         const [across, down] = [clamp(box.left, box.right, x) - x, clamp(Math.max(screen.top, box.top), box.bottom, y) - y];
-        const turn = (Math.atan2(down, across) * 180) / Math.PI + 122; // his raised hand is at -122 degrees
-        return { arm: [clamp(-104, 34, turn > 110 ? turn - 360 : turn)], lean: [clamp(-4, 4, (box.x + box.width / 2 - x) / 120)] };
+        const angle = (Math.atan2(down, across) * 180) / Math.PI + 131; // his raised hand is at -131 degrees
+        const turn = angle > 110 ? angle - 360 : angle;
+        // part of it is the elbow, which moves his hand less than the shoulder does
+        return { arm: [clamp(-104, 34, turn + clamp(-12, 12, 0.68 * turn))], lean: [clamp(-4, 4, (box.x + box.width / 2 - x) / 120)] };
       };
       const pose = () =>
         asked === handle ? wave : asked ? aim(asked) : (poses[visit ? "folder" : stops[here()].perch.dataset.perch!] ?? quiet);
@@ -368,14 +420,15 @@ export function Guide() {
         flying = false;
         impact = 0;
         if (still) {
-          gsap.set(arm, { rotation: hand.at(-1) });
+          reach.turn = hand.at(-1)!;
+          carry();
           gsap.set(body, { rotation: lean.at(-1) });
         } else {
           float(0, 0);
           const land = perform()
             .to(body, { scaleX: 1 + 0.05 * squash, scaleY: 1 - 0.09 * squash, duration: 0.09, ease: "power2.out" }, 0.08)
             .to(body, { scaleX: 1, scaleY: 1, duration: 0.24, ease: "power2.out" });
-          hand.forEach((rotation, i) => land.to(arm, { rotation, duration: 0.32, ease: "sine.inOut" }, begin + i * 0.32));
+          hand.forEach((turn, i) => land.to(reach, { turn, duration: 0.32, ease: "sine.inOut" }, begin + i * 0.32));
           lean.forEach((rotation, i) => land.to(body, { rotation, duration: 0.32, ease: "sine.inOut" }, begin + i * 0.32));
         }
         say();
@@ -486,13 +539,19 @@ export function Guide() {
       };
       const hover = (e: PointerEvent) => {
         // browsers also send this when the page scrolls under a pointer that lies still
-        if (e.pointerType !== "touch" && !grab && (e.movementX || e.movementY)) ask(about(e.target));
+        if (e.pointerType === "touch" || grab || !(e.movementX || e.movementY)) return;
+        ask(about(e.target));
+        pointer = { x: e.clientX, y: e.clientY };
+        if (!still && seated && !asked) watch();
       };
       const tap = (e: PointerEvent) => {
         if (e.pointerType === "touch" && !grab?.moved) ask(about(e.target)); // heard before `drop`: putting him down is no question
       };
       const leave = (e: PointerEvent) => {
-        if (e.pointerType !== "touch") ask(); // a finger also leaves when it is lifted
+        if (e.pointerType === "touch") return; // a finger also leaves when it is lifted
+        ask();
+        pointer = undefined;
+        if (!still && seated) watch();
       };
       const focus = () => focused() && ask(focused());
       const blur = (e: FocusEvent) => about(e.target) === wanted && ask();
@@ -540,7 +599,7 @@ export function Guide() {
           if (!still)
             perform()
               .to(body, { rotation: 0, scaleX: 1, scaleY: 1, duration: 0.15 })
-              .to(arm, { rotation: 20, duration: 0.22, ease: "sine.inOut", repeat: -1, yoyo: true }, 0);
+              .to(reach, { turn: 20, duration: 0.22, ease: "sine.inOut", repeat: -1, yoyo: true }, 0);
         }
         Object.assign(held!, inside({ x: e.clientX - grab.x, y: e.clientY - grab.y }));
         float(1, e.movementX * 1.2);
@@ -584,7 +643,7 @@ export function Guide() {
         const { arm: swing } = up ? wave : quiet;
         const act = perform().to(body, { rotation: 0, scaleY: up ? 0.95 : 1, duration: 0.12, ease: "power2.out" });
         act.to(body, { scaleY: 1, duration: 0.3, ease: "power2.out" });
-        swing.forEach((rotation, i) => act.to(arm, { rotation, duration: 0.28, ease: "sine.inOut" }, 0.1 + i * 0.28));
+        swing.forEach((turn, i) => act.to(reach, { turn, duration: 0.28, ease: "sine.inOut" }, 0.1 + i * 0.28));
       };
 
       const sendBack = () => {
@@ -679,11 +738,11 @@ export function Guide() {
         if (grab || still) return;
         const hit = (e as CustomEvent<number>).detail;
         blow = perform()
-          .to(arm, { rotation: 30, duration: hit - 0.1, ease: "power2.out" })
+          .to(reach, { turn: 30, duration: hit - 0.1, ease: "power2.out" })
           .to(body, { rotation: 2, scaleX: 1, scaleY: 1, duration: hit - 0.1, ease: "power2.out" }, 0)
-          .to(arm, { rotation: -104, duration: 0.1, ease: "power2.in" })
+          .to(reach, { turn: -104, duration: 0.1, ease: "power2.in" })
           .to(body, { rotation: -3, duration: 0.1, ease: "power2.in" }, "<")
-          .to(arm, { rotation: () => pose().arm.at(-1)!, duration: 0.3, ease: "sine.inOut" }, "+=0.12")
+          .to(reach, { turn: () => pose().arm.at(-1)!, duration: 0.3, ease: "sine.inOut" }, "+=0.12")
           .to(body, { rotation: 0, duration: 0.3, ease: "sine.inOut" }, "<");
       };
 
@@ -710,7 +769,10 @@ export function Guide() {
         carry();
         stand(false);
         settle();
-        if (!still) bob = gsap.to(air, { bob: 1, duration: 1.7, ease: "sine.inOut", repeat: -1, yoyo: true, onUpdate: carry });
+        if (!still) {
+          bob = gsap.to(air, { bob: 1, duration: 1.7, ease: "sine.inOut", repeat: -1, yoyo: true, onUpdate: carry });
+          blink();
+        }
         ScrollTrigger.addEventListener("refresh", remeasure);
         document.addEventListener("click", leap);
         window.addEventListener("folder", callOver);
@@ -743,7 +805,8 @@ export function Guide() {
         document.removeEventListener("focusin", focus);
         document.removeEventListener("focusout", blur);
         answer.kill();
-        gsap.killTweensOf(air);
+        gsap.killTweensOf([air, reach, face]);
+        lids?.kill();
         handle.removeEventListener("pointerdown", pickUp);
         handle.removeEventListener("pointermove", drag);
         window.removeEventListener("pointerup", drop);
@@ -754,7 +817,8 @@ export function Guide() {
         back?.kill();
         act?.kill();
         if (clock.parentElement !== home) home.append(clock);
-        gsap.set([clock, handle, body, arm, shadow, note, ...legs], { clearProps: "all" });
+        gsap.set([clock, handle, body, arm, elbow, folder, shadow, note, ...legs], { clearProps: "all" });
+        gsap.set([...layers, ...eyes], { clearProps: "transform" }); // their places are style attributes
       };
     });
 

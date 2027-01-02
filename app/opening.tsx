@@ -44,7 +44,7 @@ export function Opening() {
       // Mr. Clock is one element: he comes alive over the desk's centre box and flies back to his own place in the hero.
       const clock = document.querySelector("[data-clock]")!;
       const pictures = [...clock.querySelectorAll("img")];
-      const parts = [clock, "[data-clock-handle]", "[data-clock-body]", "[data-clock-arm]", "[data-shadow]"];
+      const parts = [clock, "[data-clock-handle]", "[data-clock-body]", "[data-clock-arm]", "[data-clock-elbow]", "[data-shadow]"];
       const from = document.querySelector("[data-clock-start]")!.getBoundingClientRect();
       const to = clock.getBoundingClientRect();
       const x = from.x + from.width / 2 - (to.x + to.width / 2);
@@ -67,7 +67,9 @@ export function Opening() {
         .to("[data-shadow]", { opacity: 1, duration: 0.14, ease: "power1.in" }, ALIVE + 0.36)
         .to("[data-clock-handle]", { scaleX: 1.04, scaleY: 0.93, duration: 0.09, ease: "power2.out" }, ALIVE + 0.5)
         .to("[data-clock-handle]", { scaleX: 1, scaleY: 1, duration: 0.26, ease: "power2.out" })
-        .to("[data-clock-arm]", { keyframes: { rotation: [0, 18, -4, 18, -4, 0] }, duration: 1.3, ease: "sine.inOut" }, ALIVE + 0.18)
+        .to("[data-clock-arm]", { keyframes: { rotation: [0, 9, 9, 9, 0] }, duration: 1.45, ease: "sine.inOut" }, ALIVE + 0.1)
+        .to("[data-clock-elbow]", { keyframes: { rotation: [0, 24, -12, 22, -10, 0] }, duration: 1.35, ease: "sine.inOut" }, ALIVE + 0.18)
+        .to("[data-clock-eye]", { scaleY: 0.07, duration: 0.08, repeat: 1, yoyo: true, ease: "sine.inOut" }, ALIVE + 0.95)
 
         .fromTo("[data-hello]", { y: 10, scale: 0.96, autoAlpha: 0 }, { y: 0, scale: 1, autoAlpha: 1, duration: 0.25, ease: "power3.out" }, NOTE)
         .fromTo("[data-letter]", { opacity: 0 }, { opacity: 1, duration: 0.01, stagger: { amount: 0.4 } }, NOTE + 0.1)

@@ -1,9 +1,6 @@
-import Image from "next/image";
-import clockArm from "@/assets/mr-clock-arm.webp";
-import clockBody from "@/assets/mr-clock-body.webp";
-import clockLeg from "@/assets/mr-clock-leg.webp";
 import { GITHUB, INSTAGRAM, LINKEDIN, SITE } from "@/lib/links";
 import { CaseFiles } from "./case-files";
+import { Clock } from "./clock";
 import { Folder } from "./folder";
 import { Footer } from "./footer";
 import { Guide } from "./guide";
@@ -170,21 +167,7 @@ export default function Home() {
                       aria-label="Mr. Clock, your guide. Press Enter and he stands up or sits down. Move him with the arrow keys or drag him anywhere, then press Enter to send him back."
                       className="pointer-events-auto relative block w-full origin-[55%_98%] cursor-grab touch-none select-none [-webkit-touch-callout:none] active:cursor-grabbing"
                     >
-                      {/* His legs hang from the seat, or stand on it. The body and the waving arm lean on their own. */}
-                      <Image data-clock-leg src={clockLeg} alt="" sizes="3rem" loading="eager" draggable={false} className="absolute top-[75.5%] left-[40.8%] w-[14.45%] origin-top" />
-                      <Image data-clock-leg src={clockLeg} alt="" sizes="3rem" loading="eager" draggable={false} className="absolute top-[75.5%] left-[54.9%] w-[14.45%] origin-top -scale-x-100" />
-                      <span data-clock-body className="relative block origin-[55%_78%]">
-                        <Image
-                          data-clock-arm
-                          src={clockArm}
-                          alt=""
-                          sizes="18rem"
-                          loading="eager"
-                          draggable={false}
-                          className="pointer-events-none absolute inset-0 origin-[23.2%_47.2%]"
-                        />
-                        <Image src={clockBody} alt="" sizes="18rem" loading="eager" draggable={false} className="relative" />
-                      </span>
+                      <Clock />
                     </button>
                     <Note
                       data-bubble
